@@ -5,13 +5,9 @@ import '@/globals.css';
 export default function DefaultPageLayout({ children }: { children: React.ReactNode }) {
   return (
     <body className="flex min-h-svh flex-col bg-gray-50">
-      <div className="print:hidden">
-        <Navbar />
-      </div>
+      <Navbar />
       <main className="grow pb-8">{children}</main>
-      <div className="print:hidden">
-        <Footer />
-      </div>
+      <Footer />
     </body>
   );
 }
