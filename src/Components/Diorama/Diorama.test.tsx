@@ -1,0 +1,87 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const scene = {
+  setTheme: vi.fn(),
+  moveCamera: vi.fn(),
+  resetCamera: vi.fn(),
+  resize: vi.fn(),
+  start: vi.fn(),
+  stop: vi.fn(),
+  dispose: vi.fn(),
+};
+const createDiorama = vi.fn();
+vi.mock('./scene/createDiorama', () => ({ createDiorama }));
+
+class FakeObserver {
+  observe() {}
+  disconnect() {}
+}
+
+describe('Diorama', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    createDiorama.mockReturnValue(scene);
+    localStorage.clear();
+    document.documentElement.dataset.heroTheme = 'light';
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    vi.stubGlobal('ResizeObserver', FakeObserver);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function renderDiorama() {
+    const { Diorama } = await import('./Diorama');
+    return render(<Diorama />);
+  }
+
+  it('should wait for the remote to be pressed before changing the page', async () => {
+    await renderDiorama();
+    await screen.findByRole('group', { name: 'Camera' });
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    expect(screen.getByRole('switch')).toBeChecked();
+    expect(scene.setTheme).toHaveBeenCalledWith('dark');
+    expect(document.documentElement.dataset.heroTheme).toBe('light');
+
+    createDiorama.mock.calls[0][1].onThemeShown('dark');
+    expect(document.documentElement.dataset.heroTheme).toBe('dark');
+  });
+
+  it('should move and reset the camera from the buttons', async () => {
+    await renderDiorama();
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn camera left' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset camera' }));
+
+    expect(scene.moveCamera.mock.calls).toEqual([['left'], ['in']]);
+    expect(scene.resetCamera).toHaveBeenCalledTimes(1);
+  });
+
+  it('should still change theme when 3D graphics are unavailable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    createDiorama.mockImplementation(() => {
+      throw new Error('Error creating WebGL context');
+    });
+    await renderDiorama();
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+
+    expect(screen.queryByRole('group', { name: 'Camera' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    expect(document.documentElement.dataset.heroTheme).toBe('dark');
+    warn.mockRestore();
+  });
+
+  it('should finish an interrupted change of theme and clean up when leaving the page', async () => {
+    const { unmount } = await renderDiorama();
+    await screen.findByRole('group', { name: 'Camera' });
+    await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    unmount();
+
+    expect(scene.dispose).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.heroTheme).toBe('dark');
+  });
+});

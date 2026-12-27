@@ -5,7 +5,7 @@ import '@/globals.css';
 export default function HomeLayout({ children }: { children: React.ReactNode }) {
   return (
     <body className="flex min-h-svh flex-col bg-gray-50">
-      <Navbar className="bg-primary-100" />
+      <Navbar className="hero-themed bg-primary-100 night:bg-night" />
       <main className="grow">{children}</main>
       <Footer />
     </body>
