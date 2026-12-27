@@ -6,6 +6,9 @@ const scene = {
   setTheme: vi.fn(),
   moveCamera: vi.fn(),
   resetCamera: vi.fn(),
+  petCat: vi.fn(),
+  highlightCat: vi.fn(),
+  prepare: vi.fn(),
   resize: vi.fn(),
   start: vi.fn(),
   stop: vi.fn(),
@@ -61,6 +64,30 @@ describe('Diorama', () => {
     expect(scene.resetCamera).toHaveBeenCalledTimes(1);
   });
 
+  it('should show that the room is loading until its first frame is ready', async () => {
+    let finishPreparing = () => {};
+    scene.prepare.mockReturnValueOnce(new Promise<void>((resolve) => (finishPreparing = resolve)));
+    await renderDiorama();
+    await waitFor(() => expect(scene.prepare).toHaveBeenCalled());
+
+    expect(screen.getByRole('status')).toHaveTextContent('Setting up the room');
+    expect(screen.queryByRole('group', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(scene.start).not.toHaveBeenCalled();
+
+    finishPreparing();
+    expect(await screen.findByRole('group', { name: 'Camera' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('should let Trixie be stroked without a mouse', async () => {
+    await renderDiorama();
+    (await screen.findByRole('button', { name: 'Stroke Trixie' })).focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(scene.highlightCat).toHaveBeenLastCalledWith(true);
+    expect(scene.petCat).toHaveBeenCalledTimes(1);
+  });
+
   it('should still change theme when 3D graphics are unavailable', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     createDiorama.mockImplementation(() => {
@@ -70,6 +97,8 @@ describe('Diorama', () => {
     await waitFor(() => expect(warn).toHaveBeenCalled());
 
     expect(screen.queryByRole('group', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('diorama-skeleton')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
     expect(document.documentElement.dataset.heroTheme).toBe('dark');
     warn.mockRestore();
