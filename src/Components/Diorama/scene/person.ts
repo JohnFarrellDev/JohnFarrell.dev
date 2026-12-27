@@ -311,14 +311,15 @@ function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials
           { at: [0, 0.485, 0.012], rx: 0.182, rz: 0.098 },
           { at: [0, 0.54, 0], rx: 0.1, rz: 0.075 },
         ],
-        { squareness: 2.35, radial: 32 }
+        // Flat at the bottom, so that nothing hangs out below the hem.
+        { squareness: 2.35, radial: 32, dome: [0, 0.8] }
       ),
       hoodie
     ),
     mesh(
       loft(
         [
-          { at: [0, -0.045, 0.01], rx: 0.17, rz: 0.126 },
+          { at: [0, -0.062, 0.008], rx: 0.17, rz: 0.122 },
           { at: [0, 0.01, 0.01], rx: 0.18, rz: 0.134 },
         ],
         { squareness: 2.35, radial: 32, dome: 0.1 }
