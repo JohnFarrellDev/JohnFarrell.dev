@@ -101,7 +101,7 @@ const stepsThere = planWalk({
   to: walkThere(WALK_THERE),
   start: 1.15,
   end: 3.35,
-  steps: 6,
+  steps: 5,
   firstFoot: -1,
 });
 const stepsBack = planWalk({
@@ -110,7 +110,7 @@ const stepsBack = planWalk({
   to: walkBack(BACK_IN_CHAIR),
   start: 0.1,
   end: 3.05,
-  steps: 7,
+  steps: 6,
   firstFoot: -1,
 });
 

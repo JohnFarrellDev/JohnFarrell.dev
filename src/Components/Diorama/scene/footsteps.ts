@@ -48,9 +48,12 @@ interface WalkPlan {
 const AIRBORNE = 0.8;
 const HEEL_RISE = 0.6;
 const HEEL_STRIKE = 0.26;
-const CARRY_HEIGHT = 0.035;
+const CARRY_HEIGHT = 0.055;
 /** Steps longer than this roll all the way from heel to toe. Shorter ones are flatter. */
 const FULL_STEP = 0.7;
+/** People put their feet down almost in a line as they walk, and further apart when they stop. */
+const STRIDING_WIDTH = 0.055;
+const STANDING_WIDTH = 0.095;
 
 /** The middle of his body. The chair turns about its post, which is slightly behind the middle of the seat. */
 export function findBody({ x, z, yaw }: Posture) {
@@ -58,11 +61,11 @@ export function findBody({ x, z, yaw }: Posture) {
 }
 
 /** Where a foot belongs when he is not walking: beneath him, or out in front when he is sitting. */
-function restFoot(posture: Posture, side: Side): Footprint {
+function restFoot(posture: Posture, side: Side, width = STANDING_WIDTH): Footprint {
   const { yaw, stand, feetUp } = posture;
   const body = findBody(posture);
   // The left foot rests a little further forward when he is sitting.
-  const across = side * lerp(0.125, 0.095, stand);
+  const across = side * lerp(0.125, width, stand);
   const along = lerp((side === -1 ? -0.42 : -0.33) + feetUp * 0.12, 0.03, stand);
   return {
     x: body.x + across * Math.cos(yaw) + along * Math.sin(yaw),
@@ -88,8 +91,11 @@ export function planWalk({ sample, from: before, to: after, start, end, steps, f
     const liftsAt = start + index * interval;
     const landsAt = liftsAt + interval * AIRBORNE;
     // Land where his body will be halfway through standing on this foot. The last step of each foot is where he stops.
-    const passing = index + 2 < steps ? sample((landsAt + liftsAt + interval * 2) / 2) : after;
-    return { side, liftsAt, landsAt, to: restFoot(passing, side) };
+    const to =
+      index + 2 < steps
+        ? restFoot(sample((landsAt + liftsAt + interval * 2) / 2), side, STRIDING_WIDTH)
+        : restFoot(after, side);
+    return { side, liftsAt, landsAt, to };
   });
 
   function sampleFoot(side: Side, time: number): Foot {
