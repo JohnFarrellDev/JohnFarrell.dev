@@ -21,20 +21,21 @@ export function createLighting(scene: THREE.Scene) {
   setUpShadow(fill, 1024, 3.2);
   fill.shadow.radius = 6;
 
-  const lamp = new THREE.SpotLight('#ffd3a0', 0, 7, 1.35, 0.55, 2);
-  lamp.position.set(LAMP.x, LAMP.y - 0.03, LAMP.z);
-  lamp.target.position.set(LAMP.x, 0, LAMP.z);
+  const lamp = new THREE.SpotLight('#ffd3a0', 0, 9, 1.25, 0.4, 1.5);
+  lamp.position.set(LAMP.x, LAMP.y, LAMP.z);
+  // Out of the corner and across the whole room.
+  lamp.target.position.set(1.3, 0.55, 0.8);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(1024, 1024);
-  lamp.shadow.camera.near = 0.2;
+  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.camera.near = 0.3;
   lamp.shadow.camera.far = 6;
   lamp.shadow.bias = -0.0006;
-  lamp.shadow.normalBias = 0.015;
+  lamp.shadow.normalBias = 0.035;
   lamp.shadow.radius = 5;
 
   /** Light escaping through the lampshade on to the walls. */
-  const lampGlow = new THREE.PointLight('#ffc78c', 0, 7, 2);
-  lampGlow.position.set(LAMP.x, LAMP.y + 0.02, LAMP.z);
+  const lampGlow = new THREE.PointLight('#ffc78c', 0, 7, 1.6);
+  lampGlow.position.set(LAMP.x - 0.5, LAMP.y + 0.4, LAMP.z - 0.5);
 
   const monitorGlow = new THREE.PointLight('#a9d4ff', 0, 2.2, 2);
   monitorGlow.position.set(MONITOR.x, MONITOR.y, MONITOR.z + 0.2);
@@ -81,7 +82,7 @@ export function createLighting(scene: THREE.Scene) {
       scene.environmentIntensity = lerp(0.42, 0.1, darkness);
 
       windowGlow.intensity = lerp(1.7, 0, darkness);
-      lamp.intensity = lampBrightness * 13;
+      lamp.intensity = lampBrightness * 14;
       lampGlow.intensity = lampBrightness * 3.2;
       monitorGlow.intensity = lerp(0.12, 0.5, darkness);
 

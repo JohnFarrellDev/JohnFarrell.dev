@@ -1,5 +1,5 @@
 import { type Feet, planWalk, restFeet } from './footsteps';
-import { BESIDE_TRIXIE, CHAIR, TRIXIE } from './layout';
+import { BESIDE_TRIXIE, CHAIR, CHESS_CHAIR, TRIXIE } from './layout';
 import { glide, lerp, smoothstep } from './math';
 
 /** How John is holding himself, apart from using the remote. */
@@ -22,6 +22,8 @@ export interface Posture {
   armsUp: number;
   /** 0 = feet on the floor, 1 = feet lifted clear of it. */
   feetUp: number;
+  /** 0 = away from the chess table, 1 = pulled in to it and looking at the board. */
+  atBoard: number;
 }
 
 export interface BodyPose extends Posture {
@@ -39,6 +41,7 @@ const SITTING: Posture = {
   bounce: 0,
   armsUp: 0,
   feetUp: 0,
+  atBoard: 0,
 };
 export const AT_DESK: BodyPose = { ...SITTING, feet: restFeet(SITTING) };
 
@@ -122,6 +125,83 @@ export function sampleWalkThere(time: number): BodyPose {
 export function sampleWalkBack(time: number): BodyPose {
   const posture = walkBack(time);
   return { ...posture, feet: time > BACK_IN_CHAIR ? restFeet(posture) : stepsBack(time) };
+}
+
+export const WALK_TO_CHESS = 4.5;
+export const LEAVE_CHESS = 4.6;
+
+/** Where he sits before pulling the chair in. Seats turn about a post, which `findBody` allows for. */
+const CHESS_SEAT = { x: CHESS_CHAIR.x - CHAIR.x - CHAIR.postZ, z: CHESS_CHAIR.z - CHAIR.z - CHAIR.postZ };
+/** Facing the board, by way of facing into the room. */
+const FACING_BOARD = QUARTER_TURN * 3;
+
+/** Turns right round, gets up, walks down the side of the table, sits with his back to the wall and pulls himself in. */
+function walkToChess(time: number): Posture {
+  const swivel = Math.PI * smoothstep(0.25, 1.15, time);
+  const stand = smoothstep(1.1, 1.75, time);
+  const walked = glide(1.5, 2.85, time);
+  const sit = smoothstep(3.05, 3.7, time);
+  const pullIn = smoothstep(3.75, 4.4, time);
+  return {
+    ...SITTING,
+    x: (CHESS_SEAT.x + OUT_OF_CHAIR) * walked - OUT_OF_CHAIR * sit + CHESS_CHAIR.pullsIn * pullIn,
+    z: lerp(OUT_OF_CHAIR * stand, CHESS_SEAT.z, walked),
+    yaw: swivel + QUARTER_TURN * smoothstep(2.25, 3.1, time),
+    chairYaw: swivel,
+    away: smoothstep(0, 0.35, time),
+    stand: stand - sit,
+    feetUp: Math.sin(pullIn * Math.PI) * 0.35,
+    atBoard: pullIn,
+  };
+}
+
+/** The same in reverse, turning round again in front of the computer chair. */
+function leaveChess(time: number): Posture {
+  const pushOut = smoothstep(0, 0.55, time);
+  const stand = smoothstep(0.55, 1.2, time);
+  const walked = glide(1.2, 2.6, time);
+  const sit = smoothstep(2.95, 3.55, time);
+  const swivel = Math.PI * smoothstep(3.6, 4.4, time);
+  return {
+    ...SITTING,
+    x: lerp(CHESS_SEAT.x + OUT_OF_CHAIR * stand + CHESS_CHAIR.pullsIn * (1 - pushOut), 0, walked),
+    z: lerp(CHESS_SEAT.z, OUT_OF_CHAIR * (1 - sit), walked),
+    yaw: FACING_BOARD + QUARTER_TURN * smoothstep(0.95, 1.7, time) + Math.PI * smoothstep(2, 3, time) - swivel,
+    chairYaw: Math.PI - swivel,
+    away: 1 - smoothstep(4.25, LEAVE_CHESS, time),
+    stand: stand - sit,
+    feetUp: Math.sin(pushOut * Math.PI) * 0.35,
+    atBoard: 1 - pushOut,
+  };
+}
+
+const stepsToChess = planWalk({
+  sample: walkToChess,
+  from: walkToChess(1.1),
+  to: walkToChess(3.72),
+  start: 1.45,
+  end: 3.2,
+  steps: 4,
+  firstFoot: -1,
+});
+const stepsFromChess = planWalk({
+  sample: leaveChess,
+  from: leaveChess(0.55),
+  to: leaveChess(3.55),
+  start: 0.95,
+  end: 3.1,
+  steps: 5,
+  firstFoot: -1,
+});
+
+export function sampleWalkToChess(time: number): BodyPose {
+  const posture = walkToChess(time);
+  return { ...posture, feet: time < 1.1 || time > 3.72 ? restFeet(posture) : stepsToChess(time) };
+}
+
+export function sampleLeaveChess(time: number): BodyPose {
+  const posture = leaveChess(time);
+  return { ...posture, feet: time < 0.55 || time > 3.55 ? restFeet(posture) : stepsFromChess(time) };
 }
 
 const WIND_UP = 0.5;
