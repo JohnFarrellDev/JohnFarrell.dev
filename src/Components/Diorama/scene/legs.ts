@@ -31,9 +31,9 @@ function getAnkleHeight({ pitch, lift }: Foot) {
   return ANKLE_HEIGHT + lift + Math.sin(Math.abs(pitch)) * (pitch < 0 ? TOES : HEEL);
 }
 
-/** The highest his hips can be with both feet still reaching the floor, which is why they fall and rise as he walks. */
+/** The highest his hips can be without lifting his feet away from where they should be, which is why they fall and rise as he walks. */
 export function getHipReach({ left, right }: Feet) {
-  const reach = (THIGH + SHIN) * 0.985;
+  const reach = (THIGH + SHIN) * 0.998;
   return Math.min(
     ...[left, right].map((foot) => {
       const distance = Math.min(Math.abs(foot.z - 0.03), reach * 0.8);
@@ -47,9 +47,9 @@ export function createLegs(cloth: Cloth, materials: Materials) {
   const pelvis = mesh(
     loft(
       [
-        { at: [0, 0.02, 0.038], rx: 0.13, rz: 0.09 },
-        { at: [0, -0.06, 0.038], rx: 0.158, rz: 0.108 },
-        { at: [0, -0.12, 0.038], rx: 0.135, rz: 0.095 },
+        { at: [0, 0.02, 0.004], rx: 0.13, rz: 0.09 },
+        { at: [0, -0.06, 0.002], rx: 0.158, rz: 0.106 },
+        { at: [0, -0.12, -0.002], rx: 0.14, rz: 0.094 },
       ],
       { squareness: 2.4, dome: 0.4 }
     ),
@@ -68,7 +68,7 @@ export function createLegs(cloth: Cloth, materials: Materials) {
       pelvis.quaternion.copy(hips.quaternion);
       legs.forEach(({ side, place }) => {
         const foot = side === -1 ? feet.left : feet.right;
-        hip.set(side * lerp(0.095, 0.08, stand), stand * -HIP_JOINT, lerp(0.08, 0.035, stand));
+        hip.set(side * lerp(0.095, 0.08, stand), stand * -HIP_JOINT, lerp(0.05, -0.002, stand));
         hip.applyQuaternion(hips.quaternion).add(hips.position);
         ankle.set(foot.x, getAnkleHeight(foot) + feetUp * 0.07, foot.z);
         place(hip, ankle, foot.yaw, foot.pitch - feetUp * 0.25);
@@ -82,8 +82,8 @@ function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials
   const thigh = mesh(
     loft(
       [
-        { at: [0, 0, 0], rx: 0.085, rz: 0.077 },
-        { at: [0, -0.2, 0.004], rx: 0.084, rz: 0.077 },
+        { at: [0, 0, 0], rx: 0.085, rz: 0.086 },
+        { at: [0, -0.2, 0.002], rx: 0.081, rz: 0.08 },
         { at: [0, -THIGH, 0], rx: 0.063, rz: 0.062 },
       ],
       { dome: 1 }

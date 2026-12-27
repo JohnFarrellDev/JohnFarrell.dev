@@ -17,7 +17,7 @@ import { createFuzzTexture } from './textures';
  * Everything here is relative to the floor beneath the chair, facing the desk (-z).
  */
 const SEATED_HIP = 0.5;
-const STANDING_HIP = 0.965;
+const STANDING_HIP = 0.982;
 const SHOULDER: Vec3 = [0.166, 0.468, -0.005];
 const UPPER_ARM = 0.27;
 const FOREARM = 0.25;
@@ -117,7 +117,8 @@ export function createPerson(materials: Materials) {
     const moved = Math.hypot(x - previous.x, z - previous.z);
     previous = { x, z, yaw };
 
-    gait.height = stand === 1 ? damp(gait.height, standingHeight, 22, delta) : standingHeight;
+    // Rises gently, but always drops in time to keep both feet on the floor.
+    gait.height = Math.min(standingHeight, damp(gait.height, standingHeight, 18, delta));
     gait.spread = damp(gait.spread, spread, 20, delta);
     gait.armSpread = damp(gait.armSpread, spread, 8, delta);
     gait.sway = damp(gait.sway, sway * stand, 11, delta);
@@ -130,7 +131,7 @@ export function createPerson(materials: Materials) {
   function hangArm(side: Side) {
     const forward = gait.armSpread * side;
     const upper = 0.04 + forward * (forward > 0 ? 0.36 : 0.44);
-    const lower = upper + 0.24 + Math.max(0, forward) * 0.42 + gait.speed * 0.1;
+    const lower = upper + 0.14 + Math.max(0, forward) * 0.42 + gait.speed * 0.1;
     placeShoulder(side);
     restingWrist.set(
       shoulder.x + side * 0.055 - side * Math.max(0, forward) * 0.05,
@@ -230,13 +231,12 @@ export function createPerson(materials: Materials) {
 
       const lookingAtLamp = Math.max(raise, 0);
       torso.rotation.set(
-        lerp(-0.07, -0.02, Math.max(stand, armsUp)) -
+        lerp(lerp(-0.07, -0.02, armsUp), 0.03, stand) -
           reach * (1 - raise) * 0.1 +
           Math.sin(time * 1.4) * 0.006 -
           // Leaning forwards to get up, sit down and reach Trixie.
           Math.sin(stand * Math.PI) * 0.45 -
-          stroke * 0.2 -
-          gait.speed * 0.06,
+          stroke * 0.23,
         // His shoulders turn against his hips as he walks, and lead the way into a turn.
         gait.armSpread * 0.15 + gait.turning * 0.05 - raise * 0.2 - reach * 0.05,
         // Leaning into the turn, with his shoulders staying more level than his hips.
@@ -248,12 +248,10 @@ export function createPerson(materials: Materials) {
       // He looks where he is going: ahead of a turn, and straight on while his shoulders swing.
       const turnHead = gait.turning * 0.16 - gait.armSpread * 0.13 - stroke * 0.12;
       const headYaw = lerp(lerp(lerp(0.1, -0.16, glance), -0.5, reach), turnHead, away);
-      const headPitch = lerp(
-        lerp(-0.02 + typingNod, -0.3, reach),
-        armsUp * 0.25 - stroke * 0.12 + gait.speed * 0.05,
-        away
-      );
+      const headPitch = lerp(lerp(-0.02 + typingNod, -0.3, reach), armsUp * 0.25 - stroke * 0.12, away);
       head.group.rotation.y = damp(head.group.rotation.y, lerp(headYaw, -1.1, lookingAtLamp), 9, delta);
+      // Held over his shoulders when he is up, rather than towards the monitor.
+      head.group.position.z = lerp(-0.035, -0.012, stand);
       head.group.rotation.z = gait.sway * 0.015;
       head.group.rotation.x = damp(head.group.rotation.x, lerp(headPitch, 0.42, lookingAtLamp), 9, delta);
 
