@@ -10,9 +10,10 @@ import { createChess } from './chess';
 import { createDesk } from './desk';
 import { FIELD_OF_VIEW, START, TARGET, frameRoom } from './framing';
 import { createHearts } from './hearts';
+import { ROOM } from './layout';
 import { createLighting } from './lighting';
 import { createMaterials } from './materials';
-import { damp, lerp, shortestTurn, smoothstep } from './math';
+import { clamp, damp, lerp, shortestTurn, smoothstep } from './math';
 import type { createOutline } from './outline';
 import { createOutside } from './outside';
 import { createPerson } from './person';
@@ -20,6 +21,7 @@ import { createPurr } from './purr';
 import { PRESS_TIME, REMOTE_DURATION, SKY_DURATION, sampleRemote } from './remoteTimeline';
 import { createRoom } from './room';
 import { createScreen } from './screen';
+import { createWheelLatch, wheelZoomFactor } from './wheelZoom';
 
 interface DioramaOptions {
   theme: HeroTheme;
@@ -41,6 +43,7 @@ export type Diorama = ReturnType<typeof createDiorama>;
 const PURR_LENGTH = 4.5;
 /** A press that moves further than this (in pixels) is turning the camera rather than stroking the cat. */
 const CLICK_TOLERANCE = 6;
+const ROOM_BOUNDS = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(ROOM.width, ROOM.height, ROOM.depth));
 
 export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
   const { reducedMotion, onThemeShown } = options;
@@ -139,10 +142,14 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const raycaster = new THREE.Raycaster();
   const pressedAt = new THREE.Vector2();
 
-  function findInteractive({ offsetX, offsetY }: MouseEvent) {
+  function aimAt({ offsetX, offsetY }: MouseEvent) {
     const x = (offsetX / canvas.clientWidth) * 2 - 1;
     const y = 1 - (offsetY / canvas.clientHeight) * 2;
     raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+  }
+
+  function findInteractive(event: MouseEvent) {
+    aimAt(event);
     const [nearest] = raycaster.intersectObjects(interactives.map(({ touchArea }) => touchArea));
     return interactives.find(({ touchArea }) => touchArea === nearest?.object);
   }
@@ -170,10 +177,47 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     if (moved <= CLICK_TOLERANCE) findInteractive(event)?.activate();
   }
 
+  const isZoomingWithWheel = createWheelLatch();
+
+  function canZoomWithWheel(event: WheelEvent) {
+    // The browser is already scrolling the page, or the room is being turned.
+    if (!event.cancelable || event.buttons !== 0 || event.deltaY === 0) return false;
+    const { radius } = getCameraGoal();
+    const hasRoomToZoom =
+      event.deltaY < 0 ? radius > controls.minDistance * 1.001 : radius < controls.maxDistance * 0.999;
+    if (!hasRoomToZoom) return false;
+    aimAt(event);
+    return raycaster.ray.intersectsBox(ROOM_BOUNDS);
+  }
+
+  /** Scrolling zooms while the pointer is over the room. Everywhere else, and once fully zoomed, it moves the page. */
+  function onWheel(event: WheelEvent) {
+    // OrbitControls would zoom wherever the pointer is.
+    event.stopImmediatePropagation();
+    if (!isRunning) return;
+    // Pinching a trackpad sets ctrlKey. Left alone it would magnify the whole page.
+    const isZooming = event.ctrlKey || isZoomingWithWheel(event.timeStamp, () => canZoomWithWheel(event));
+    if (!isZooming || !event.cancelable) return;
+    event.preventDefault();
+    zoomCamera(wheelZoomFactor(event));
+  }
+
+  canvas.addEventListener('wheel', onWheel, { capture: true, passive: false });
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('click', onClick);
+
+  /** Where the camera is heading, or where it is if it is not being taken anywhere. */
+  function getCameraGoal() {
+    return cameraGoal ?? new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  }
+
+  function zoomCamera(factor: number) {
+    const goal = getCameraGoal();
+    goal.radius = clamp(goal.radius * factor, controls.minDistance, controls.maxDistance);
+    cameraGoal = goal;
+  }
 
   function updateRemote(delta: number) {
     if (reducedMotion) {
@@ -308,15 +352,14 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       wantedTheme = theme;
     },
     moveCamera(move: CameraMove) {
-      const goal = cameraGoal ?? new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      if (move === 'in') return zoomCamera(0.78);
+      if (move === 'out') return zoomCamera(1 / 0.78);
+      const goal = getCameraGoal();
       if (move === 'left') goal.theta -= Math.PI / 8;
       if (move === 'right') goal.theta += Math.PI / 8;
       if (move === 'up') goal.phi -= Math.PI / 14;
       if (move === 'down') goal.phi += Math.PI / 14;
-      if (move === 'in') goal.radius *= 0.78;
-      if (move === 'out') goal.radius /= 0.78;
-      goal.phi = THREE.MathUtils.clamp(goal.phi, controls.minPolarAngle, controls.maxPolarAngle);
-      goal.radius = THREE.MathUtils.clamp(goal.radius, controls.minDistance, controls.maxDistance);
+      goal.phi = clamp(goal.phi, controls.minPolarAngle, controls.maxPolarAngle);
       cameraGoal = goal;
     },
     resetCamera() {
@@ -348,6 +391,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       isDisposed = true;
       isRunning = false;
       cancelAnimationFrame(frameRequest);
+      canvas.removeEventListener('wheel', onWheel, { capture: true });
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
