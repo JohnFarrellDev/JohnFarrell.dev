@@ -67,8 +67,8 @@ interface LoftOptions {
   across?: Vec3;
   /** 2 is an ellipse, higher is boxier. */
   squareness?: number;
-  /** How domed the ends are. 0 is flat and 1 is a hemisphere. */
-  dome?: number;
+  /** How domed the ends are. 0 is flat and 1 is a hemisphere. Give two to make the first and last ends differ. */
+  dome?: number | [number, number];
 }
 
 /** Skins a smooth, closed surface over a series of elliptical rings. Used for anything soft: bodies, limbs, cats. */
@@ -85,10 +85,11 @@ export function loft(rings: Ring[], options: LoftOptions = {}) {
     sections.push({ centre: path.getPoint(t), tangent: path.getTangent(t), rx: radius.x, rz: radius.y });
   }
 
-  const domeSections = (end: (typeof sections)[number], direction: 1 | -1) =>
+  const [firstDome, lastDome] = typeof dome === 'number' ? [dome, dome] : dome;
+  const domeSections = (end: (typeof sections)[number], amountOfDome: number) =>
     [0.35, 0.65, 0.88, 0.999].map((amount) => {
       const shrink = Math.sqrt(1 - amount * amount);
-      const offset = Math.min(end.rx, end.rz) * amount * dome * direction;
+      const offset = Math.min(end.rx, end.rz) * amount * amountOfDome;
       return {
         centre: end.centre.clone().addScaledVector(end.tangent, offset),
         tangent: end.tangent,
@@ -97,7 +98,11 @@ export function loft(rings: Ring[], options: LoftOptions = {}) {
       };
     });
 
-  const all = [...domeSections(sections[0], -1).reverse(), ...sections, ...domeSections(sections[count], 1)];
+  const all = [
+    ...domeSections(sections[0], -firstDome).reverse(),
+    ...sections,
+    ...domeSections(sections[count], lastDome),
+  ];
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
