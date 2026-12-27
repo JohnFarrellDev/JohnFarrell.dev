@@ -16,6 +16,16 @@ export function smoothstep(start: number, end: number, value: number) {
   return amount * amount * (3 - 2 * amount);
 }
 
+/** Like `smoothstep`, but holding a steady speed in between speeding up and slowing down. */
+export function glide(start: number, end: number, value: number) {
+  const ramp = 0.3;
+  const amount = clamp01((value - start) / (end - start));
+  const fromEnd = Math.min(amount, 1 - amount);
+  const eased = fromEnd / ramp;
+  const covered = (eased < 1 ? ramp * (eased ** 3 - eased ** 4 / 2) : fromEnd - ramp / 2) / (1 - ramp);
+  return amount <= 0.5 ? covered : 1 - covered;
+}
+
 /** The signed turn from one angle to another, going whichever way round is shorter. */
 export function shortestTurn(from: number, to: number) {
   const turn = (to - from) % (Math.PI * 2);
