@@ -3,16 +3,20 @@ import { describe, expect, it } from 'vitest';
 import {
   AT_DESK,
   type BodyPose,
+  LEAVE_CHESS,
   type Posture,
   SPIN_DURATION,
   WALK_BACK,
   WALK_THERE,
+  WALK_TO_CHESS,
+  sampleLeaveChess,
   sampleSpin,
   sampleWalkBack,
   sampleWalkThere,
+  sampleWalkToChess,
 } from './bodyTimeline';
 import { type Foot, findBody } from './footsteps';
-import { BESIDE_TRIXIE, CHAIR } from './layout';
+import { BESIDE_TRIXIE, CHAIR, CHESS_CHAIR, CHESS_TABLE } from './layout';
 import { getHipReach } from './legs';
 
 const { feet: _feet, ...SITTING } = AT_DESK;
@@ -56,10 +60,28 @@ describe('walking to Trixie', () => {
   });
 });
 
+describe('walking to the chess table', () => {
+  it('should finish pulled in and facing the board, then go back the way he came', () => {
+    expectSamePose(sampleWalkToChess(0), AT_DESK);
+    expectSamePose(sampleLeaveChess(0), sampleWalkToChess(WALK_TO_CHESS));
+    expectSamePose(sampleLeaveChess(LEAVE_CHESS), AT_DESK);
+
+    const pose = sampleWalkToChess(WALK_TO_CHESS);
+    const body = findBody(pose);
+    expect(body.x + CHAIR.x).toBeCloseTo(CHESS_CHAIR.x + CHESS_CHAIR.pullsIn);
+    expect(body.z + CHAIR.z).toBeCloseTo(CHESS_TABLE.z);
+    expect([pose.stand, pose.atBoard]).toEqual([0, 1]);
+    // Facing along +x, away from the wall.
+    expect(-Math.sin(pose.yaw)).toBeCloseTo(1);
+  });
+});
+
 describe('footsteps', () => {
   const walks = [
     { name: 'there', sample: sampleWalkThere, from: 0.8, to: WALK_THERE },
     { name: 'back', sample: sampleWalkBack, from: 0, to: 3.45 },
+    { name: 'to the chess table', sample: sampleWalkToChess, from: 1.1, to: 3.72 },
+    { name: 'from the chess table', sample: sampleLeaveChess, from: 0.55, to: 3.55 },
   ];
 
   it.each(walks)('should never slide a foot that is on the floor on the way $name', ({ sample, from, to }) => {
@@ -100,7 +122,7 @@ describe('footsteps', () => {
 
   it('should move his feet smoothly from one part of the walk to the next', () => {
     walks.forEach(({ sample }) => {
-      for (let time = 0; time < WALK_BACK; time += 0.01) {
+      for (let time = 0; time < LEAVE_CHESS; time += 0.01) {
         const [now, next] = [sample(time).feet, sample(time + 0.01).feet];
         (['left', 'right'] as const).forEach((side) => {
           expect(Math.hypot(next[side].x - now[side].x, next[side].z - now[side].z)).toBeLessThan(0.05);

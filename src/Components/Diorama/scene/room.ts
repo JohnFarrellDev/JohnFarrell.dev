@@ -181,27 +181,38 @@ function createLamp(materials: Materials) {
     side: THREE.DoubleSide,
   });
   const bulb = new THREE.MeshStandardMaterial({ color: '#fff6e4', emissive: '#ffd9a0', emissiveIntensity: 0 });
+  const metal = materials.blackMetal.clone();
+  // The light source sits inside the shade, which would otherwise shut it in.
+  const inShade = (y: number, geometry: THREE.BufferGeometry, material: THREE.Material) =>
+    mesh(geometry, material, { position: [0, LAMP.y + y, 0], castShadow: false });
 
-  group.position.set(LAMP.x, LAMP.y, LAMP.z);
+  group.position.set(LAMP.x, 0, LAMP.z);
   group.add(
-    // The ceiling is cut away, so the lamp simply floats. The shade must not cast a shadow because the light source sits inside it.
-    mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.19, 40, 1, true), shade, { castShadow: false }),
-    mesh(new THREE.SphereGeometry(0.045, 20, 14), bulb, { position: [0, -0.02, 0], castShadow: false }),
-    mesh(new THREE.TorusGeometry(0.13, 0.004, 8, 40).rotateX(Math.PI / 2), shade, {
-      position: [0, 0.095, 0],
-      castShadow: false,
-    }),
-    mesh(new THREE.TorusGeometry(0.21, 0.004, 8, 48).rotateX(Math.PI / 2), shade, {
-      position: [0, -0.095, 0],
-      castShadow: false,
-    }),
-    mesh(bar([-0.13, 0.09, 0], [0.13, 0.09, 0], 0.003), materials.chrome, { castShadow: false })
+    mesh(cylinder(0.14, 0.14, 0.022), metal, { position: [0, 0.011, 0] }),
+    mesh(cylinder(0.011, 0.011, LAMP.y - 0.06), metal, { position: [0, (LAMP.y - 0.06) / 2, 0] }),
+    inShade(-0.06, cylinder(0.02, 0.02, 0.06), metal),
+    inShade(0, new THREE.CylinderGeometry(0.14, 0.21, 0.24, 40, 1, true), shade),
+    inShade(0, new THREE.SphereGeometry(0.045, 20, 14), bulb),
+    inShade(0.12, new THREE.TorusGeometry(0.14, 0.004, 8, 40).rotateX(Math.PI / 2), shade),
+    inShade(-0.12, new THREE.TorusGeometry(0.21, 0.004, 8, 48).rotateX(Math.PI / 2), shade),
+    inShade(0.11, bar([-0.14, 0, 0], [0.14, 0, 0], 0.003), metal)
   );
+  // The whole lamp can be clicked, but not the empty space either side of its stand.
+  const silhouette = [
+    [0, 0],
+    [0.17, 0],
+    [0.17, 0.05],
+    [0.05, 0.08],
+    [0.05, LAMP.y - 0.16],
+    [0.24, LAMP.y - 0.14],
+    [0.17, LAMP.y + 0.14],
+    [0, LAMP.y + 0.14],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height));
   const touchArea = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.17, 0.24, 0.24, 16),
+    new THREE.LatheGeometry(silhouette, 12),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  const outline = createOutline(group, [shade]);
+  const outline = createOutline(group, [shade, metal]);
   group.add(touchArea);
 
   return {

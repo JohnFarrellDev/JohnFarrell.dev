@@ -1,4 +1,4 @@
-import { ROOM } from './layout';
+import { CHESS_TABLE, ROOM } from './layout';
 
 /*
  * How the room is framed when the page opens. The loading skeleton is drawn with the same numbers as the real camera
@@ -8,30 +8,69 @@ export const FIELD_OF_VIEW = 26;
 export const TARGET: [number, number, number] = [ROOM.width / 2, 0.85, ROOM.depth / 2 - 0.1];
 export const START = { azimuth: 0.62, polar: 1.17 };
 
-/** Below this width the text sits above the room rather than beside it. */
-export const WIDE_LAYOUT = 900;
+/** The space that the page leaves for the room, in pixels from the top left of the canvas. */
+export interface Stage {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const SLAB = 0.03;
+const [left, right, front] = [-ROOM.wall - SLAB, ROOM.width + SLAB, ROOM.depth + SLAB];
+/** Every corner that can be the outermost part of the room in the opening view. */
+const CORNERS: [number, number, number][] = [
+  [left, -0.155, front],
+  [right, -0.155, front],
+  [right, -0.155, left],
+  [left, ROOM.height, front],
+  [left, ROOM.height, left],
+  [right, ROOM.height, left],
+];
+
+/** How much of the picture the room takes up, in the same units as `projectPoint`. */
+export function measureRoom(distance: number) {
+  const points = CORNERS.map((corner) => projectPoint(corner, distance));
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** Fits the room exactly into its stage. The canvas is larger, so nothing is cut off once the room is turned. */
+export function frameRoom(width: number, height: number, stage: Stage = { x: 0, y: 0, width, height }) {
+  const slope = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+  let distance = 12;
+  let pixelsPerMetre = 1;
+  let room = measureRoom(distance);
+  // Moving the camera changes the perspective, and so the size of the room, by a little less each time.
+  for (let round = 0; round < 12; round++) {
+    pixelsPerMetre = Math.max(1, Math.min(stage.width / room.width, stage.height / room.height));
+    distance = height / 2 / pixelsPerMetre / slope;
+    room = measureRoom(distance);
+  }
+  return {
+    ...START,
+    target: TARGET,
+    distance,
+    /** Slides the picture, rather than the camera, so that the room is seen from the same angle wherever it is. */
+    offsetX: width / 2 - (stage.x + stage.width / 2) + (room.x + room.width / 2) * pixelsPerMetre,
+    offsetY: height / 2 - (stage.y + stage.height / 2) + (room.y + room.height / 2) * pixelsPerMetre,
+  };
+}
 
 /**
- * `width` and `height` are how much of the room (in metres) has to fit in the space left over by the text.
- * `share` is how much of the hero's width that space is.
+ * Over the visitor's side of the chessboard, with John on the far side. Steep enough for the pieces in front not to hide
+ * the ones behind.
  */
-export const WIDE = { width: 5.2, height: 4.1, share: 0.6, shift: 0.18 };
-/** `header` and `footer` are the pixels taken up by the text above the room and the controls below it. */
-export const STACKED = { width: 5.2, height: 3.8, share: 0.98, header: 190, footer: 64 };
+const BOARD_START = { azimuth: Math.PI / 2 + CHESS_TABLE.yaw, polar: 0.5 };
+/** How much has to fit around the board, in metres. */
+const BOARD_VIEW = { width: 0.72, height: 1.16 };
 
-export function frameRoom(width: number, height: number) {
+export function frameBoard(width: number, height: number) {
   const slope = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
-  const isWide = width >= WIDE_LAYOUT;
-  const { share, ...room } = isWide ? WIDE : STACKED;
-  const freeHeight = isWide ? height : Math.max(200, height - STACKED.header - STACKED.footer);
-  const pixelsPerMetre = Math.min(freeHeight / room.height, (width * share) / room.width);
-
-  return {
-    distance: height / 2 / pixelsPerMetre / slope,
-    /** Slides the picture, rather than the camera, to make space for the text. */
-    offsetX: isWide ? -width * WIDE.shift : 0,
-    offsetY: isWide ? 0 : (STACKED.footer - STACKED.header) / 2,
-  };
+  const distance = Math.max(BOARD_VIEW.height, (BOARD_VIEW.width * height) / width) / 2 / slope;
+  const target: [number, number, number] = [CHESS_TABLE.x - 0.13, CHESS_TABLE.height + 0.04, CHESS_TABLE.z];
+  return { ...BOARD_START, target, distance, offsetX: 0, offsetY: -28 };
 }
 
 /** Where a point in the room appears, in metres right of and below the centre of the picture. */

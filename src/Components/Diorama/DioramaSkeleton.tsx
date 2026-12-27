@@ -1,7 +1,7 @@
 import { cn } from '@/Utilities/cn';
 
-import { STACKED, WIDE, projectPoint } from './scene/framing';
-import { CAT_TREE, CHAIR, CHESS_TABLE, DESK, LAMP, MONITOR, ROOM, WINDOW } from './scene/layout';
+import { measureRoom, projectPoint } from './scene/framing';
+import { CAT_TREE, CHAIR, CHESS_CHAIR, CHESS_TABLE, DESK, LAMP, MONITOR, ROOM, WINDOW } from './scene/layout';
 
 type Point = [number, number, number];
 type Range = [number, number];
@@ -42,6 +42,7 @@ function post(x: number, z: number, height: Range, width: number, depth = width)
 const { width, depth, height } = ROOM;
 const tree = CAT_TREE;
 const table = CHESS_TABLE;
+const seat = CHESS_CHAIR;
 
 /** In the order they are painted, which is also the order in which the real things take their place. */
 const PIECES: { name: string; shapes: Shape[] }[] = [
@@ -105,6 +106,9 @@ const PIECES: { name: string; shapes: Shape[] }[] = [
   {
     name: 'chess table',
     shapes: [
+      ...post(seat.x - 0.2, seat.z, [0.43, 0.88], 0.02, 0.4),
+      ...[-0.18, 0.18].flatMap((z) => [-0.19, 0.18].flatMap((x) => post(seat.x + x, seat.z + z, [0, 0.43], 0.025))),
+      ...post(seat.x, seat.z, [0.43, 0.455], 0.4, 0.42),
       ...[-0.27, 0.27].flatMap((z) =>
         [-0.3, 0.3].flatMap((x) => post(table.x + x, table.z + z, [0, table.height], 0.025))
       ),
@@ -114,7 +118,11 @@ const PIECES: { name: string; shapes: Shape[] }[] = [
   },
   {
     name: 'lamp',
-    shapes: post(LAMP.x, LAMP.z, [LAMP.y - 0.09, LAMP.y + 0.09], 0.32),
+    shapes: [
+      ...post(LAMP.x, LAMP.z, [0, 0.022], 0.26),
+      ...post(LAMP.x, LAMP.z, [0.022, LAMP.y - 0.12], 0.02),
+      ...post(LAMP.x, LAMP.z, [LAMP.y - 0.12, LAMP.y + 0.12], 0.32),
+    ],
   },
 ];
 
@@ -122,8 +130,13 @@ const PIECES: { name: string; shapes: Shape[] }[] = [
  * Perspective depends on how far away the camera is, which depends on the size of the screen. These are the distances
  * on a typical laptop and phone, and are close enough for anything in between.
  */
-const wideView = { pieces: projectPieces(11), size: WIDE };
-const stackedView = { pieces: projectPieces(23), size: STACKED };
+const largeView = createView(9.5);
+const smallView = createView(17);
+
+function createView(distance: number) {
+  const { x, y, width, height } = measureRoom(distance);
+  return { pieces: projectPieces(distance), viewBox: [x, y, width, height].join(' ') };
+}
 
 function projectPieces(distance: number) {
   return PIECES.map(({ name, shapes }) => ({
@@ -142,7 +155,7 @@ function projectPieces(distance: number) {
 }
 
 /**
- * Stands in for the room until three.js has loaded. It is part of the page's HTML, so it is there from the first paint,
+ * Stands in for the room until three.js has loaded, filling the same stage. It is part of the page's HTML, so it is there from the first paint,
  * and then each piece fades away to reveal the real thing underneath.
  */
 export function DioramaSkeleton({ isRevealing }: { isRevealing: boolean }) {
@@ -152,34 +165,22 @@ export function DioramaSkeleton({ isRevealing }: { isRevealing: boolean }) {
       data-testid="diorama-skeleton"
       className={cn('pointer-events-none absolute inset-0', !isRevealing && 'motion-safe:animate-pulse')}
     >
-      <SkeletonView
-        {...wideView}
-        isRevealing={isRevealing}
-        className="hidden h-full w-full translate-x-[18%] min-[900px]:block"
-      />
-      <SkeletonView
-        {...stackedView}
-        isRevealing={isRevealing}
-        className="absolute top-[190px] left-0 h-[calc(100%-254px)] w-full min-[900px]:hidden"
-      />
+      <SkeletonView {...largeView} isRevealing={isRevealing} className="hidden sm:block" />
+      <SkeletonView {...smallView} isRevealing={isRevealing} className="sm:hidden" />
     </div>
   );
 }
 
 interface SkeletonViewProps {
   pieces: ReturnType<typeof projectPieces>;
-  size: { width: number; height: number; share: number };
+  viewBox: string;
   isRevealing: boolean;
   className: string;
 }
 
-function SkeletonView({ pieces, size, isRevealing, className }: SkeletonViewProps) {
-  const viewWidth = size.width / size.share;
+function SkeletonView({ pieces, viewBox, isRevealing, className }: SkeletonViewProps) {
   return (
-    <svg
-      viewBox={`${-viewWidth / 2} ${-size.height / 2} ${viewWidth} ${size.height}`}
-      className={cn('overflow-visible', className)}
-    >
+    <svg viewBox={viewBox} className={cn('h-full w-full overflow-visible', className)}>
       {pieces.map(({ name, faces }, index) => (
         <g
           key={name}

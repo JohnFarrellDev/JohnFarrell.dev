@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SPIN_DURATION, WALK_BACK, WALK_THERE } from './bodyTimeline';
+import { LEAVE_CHESS, SPIN_DURATION, WALK_BACK, WALK_THERE, WALK_TO_CHESS } from './bodyTimeline';
 import { PRESS_TIME, REMOTE_DURATION } from './remoteTimeline';
 import { STROKE_LENGTH, createRoutine } from './routine';
 
@@ -73,6 +73,36 @@ describe('createRoutine', () => {
     routine.strokeTrixie();
     expect(run(routine, SPIN_DURATION - 0.7).body.x).toBe(0);
     expect(run(routine, WALK_THERE).body.x).toBeGreaterThan(1);
+  });
+
+  it('should sit at the board until the game is left, then go back to work', () => {
+    const routine = create();
+    routine.playChess(true);
+    run(routine, WALK_TO_CHESS - 0.1);
+    expect(routine.isAtBoard()).toBe(false);
+    run(routine, 30);
+    expect(routine.isAtBoard()).toBe(true);
+
+    routine.playChess(false);
+    expect(run(routine, LEAVE_CHESS + 0.1).isAtKeyboard).toBe(true);
+  });
+
+  it('should leave again if the game was left while he was on his way to it', () => {
+    const routine = create();
+    routine.playChess(true);
+    run(routine, 1);
+    routine.playChess(false);
+    expect(run(routine, WALK_TO_CHESS + LEAVE_CHESS).isAtKeyboard).toBe(true);
+  });
+
+  it('should change the light without getting up from a game', () => {
+    const routine = create();
+    routine.playChess(true);
+    run(routine, WALK_TO_CHESS + 0.1);
+    wantsLight = true;
+    run(routine, 0.1);
+    expect(onRemotePressed).toHaveBeenCalled();
+    expect(routine.isAtBoard()).toBe(true);
   });
 
   it('should skip the walking and spinning with reduced motion', () => {
