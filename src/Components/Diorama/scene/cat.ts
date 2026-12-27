@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 
-import { type Ring, deform, loft, mesh } from './geometry';
+import { type Ring, type Vec3, deform, loft, mesh } from './geometry';
 import { createRandom, damp, smoothstep } from './math';
+import { createOutline } from './outline';
 
 const TAIL_BEADS = 90;
+const HEAD_AT: Vec3 = [0.028, 0.093, 0.165];
 
 /** Trixie: curled up, chin on the edge of the bed, tail hanging over the side. */
 export function createCat() {
@@ -14,7 +16,10 @@ export function createCat() {
   const body = createBody(fur);
   const head = createHead(fur);
   const tail = createTail(fur);
-  group.add(body, head.group, tail.beads, createPaw(fur));
+  // Larger than she is, because she is small on the screen and never quite still.
+  const touchArea = new THREE.Mesh(new THREE.SphereGeometry(0.24), new THREE.MeshBasicMaterial({ visible: false }));
+  touchArea.position.set(0, 0.08, 0.04);
+  group.add(body, head.group, tail.beads, createPaw(fur), touchArea);
 
   const random = createRandom(31);
   let awake = 0;
@@ -28,15 +33,19 @@ export function createCat() {
 
   return {
     group,
+    touchArea,
+    outline: createOutline(group, [fur]),
     /** Something happened in the room, such as the light being switched on. */
     disturb(time: number) {
       wakeUntil = time + 4;
       nextWake = wakeUntil + 9;
       twitch = 1;
     },
-    update(time: number, delta: number) {
+    /** `affection` rises from 0 to 1 while she is being stroked. */
+    update(time: number, delta: number, affection: number) {
       const breath = Math.sin(time * 1.5);
-      body.scale.set(1 + breath * 0.008, 1 + breath * 0.035, 1 + breath * 0.008);
+      const purr = Math.sin(time * 70) * 0.006 * affection;
+      body.scale.set(1 + breath * 0.008 + purr, 1 + breath * 0.035 + purr, 1 + breath * 0.008);
 
       if (time > nextWake) {
         wakeUntil = time + 3 + random() * 2;
@@ -57,15 +66,20 @@ export function createCat() {
       awake = damp(awake, time < wakeUntil ? 1 : 0, 2.4, delta);
       // A slow blink while awake is how a cat says it trusts you.
       const slowBlink = smoothstep(0.75, 0.95, Math.sin(time * 1.9));
-      head.setEyes(smoothstep(0.25, 0.8, awake) * (1 - slowBlink) * 0.85);
-      head.group.position.y = 0.093 + awake * 0.026 + breath * 0.0014;
+      const isBlissful = affection > 0.4;
+      head.setEyes(isBlissful ? 0 : smoothstep(0.25, 0.8, awake) * (1 - slowBlink) * 0.85, isBlissful);
+      // She lifts her head to be stroked and rubs it from side to side.
+      const lift = Math.max(awake, affection);
+      const rub = Math.sin(time * 3.2) * affection;
+      head.group.position.x = HEAD_AT[0] + rub * 0.012;
+      head.group.position.y = HEAD_AT[1] + lift * 0.026 + affection * 0.01 + breath * 0.0014;
       head.group.rotation.set(
-        0.2 - awake * 0.2,
-        0.12 + Math.sin(time * 0.6) * 0.22 * awake,
-        0.34 * (1 - awake) + Math.sin(time * 0.8) * 0.05 * awake
+        0.2 - lift * 0.2 - affection * 0.16,
+        0.12 + Math.sin(time * 0.6) * 0.22 * awake * (1 - affection) + rub * 0.14,
+        0.34 * (1 - lift) + Math.sin(time * 0.8) * 0.05 * awake + rub * 0.24
       );
       head.twitchEar(twitchingEar, Math.sin(twitch * Math.PI * 3) * twitch);
-      tail.update(time, Math.sin(flick * Math.PI) * 1.1);
+      tail.update(time, Math.max(Math.sin(flick * Math.PI) * 1.1, affection * 0.45));
     },
   };
 }
@@ -139,7 +153,7 @@ function createPaw(fur: THREE.Material) {
 
 function createHead(fur: THREE.Material) {
   const group = new THREE.Group();
-  group.position.set(0.028, 0.093, 0.165);
+  group.position.set(...HEAD_AT);
   group.rotation.order = 'YXZ';
 
   const skull = deform(new THREE.SphereGeometry(1, 30, 22), (point) => {
@@ -209,11 +223,13 @@ function createHead(fur: THREE.Material) {
 
   return {
     group,
-    setEyes(openness: number) {
+    /** Closed eyes curve downwards in sleep and upwards when she is happy. */
+    setEyes(openness: number, isHappy: boolean) {
       eyes.forEach(({ eye, closed }) => {
         eye.scale.y = Math.max(0.02, openness);
         eye.visible = openness > 0.06;
         closed.visible = !eye.visible;
+        closed.rotation.z = isHappy ? 0 : Math.PI;
       });
     },
     twitchEar(index: number, amount: number) {

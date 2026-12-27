@@ -8,12 +8,15 @@ import { createCat } from './cat';
 import { createCatTree } from './catTree';
 import { createChess } from './chess';
 import { createDesk } from './desk';
-import { ROOM } from './layout';
+import { FIELD_OF_VIEW, START, TARGET, frameRoom } from './framing';
+import { createHearts } from './hearts';
 import { createLighting } from './lighting';
 import { createMaterials } from './materials';
 import { damp, lerp, shortestTurn, smoothstep } from './math';
+import type { createOutline } from './outline';
 import { createOutside } from './outside';
 import { createPerson } from './person';
+import { createPurr } from './purr';
 import { PRESS_TIME, REMOTE_DURATION, SKY_DURATION, sampleRemote } from './remoteTimeline';
 import { createRoom } from './room';
 import { createScreen } from './screen';
@@ -25,17 +28,19 @@ interface DioramaOptions {
   onThemeShown: (theme: HeroTheme) => void;
 }
 
+interface Interactive {
+  touchArea: THREE.Object3D;
+  outline: ReturnType<typeof createOutline>;
+  activate: () => void;
+}
+
 export type CameraMove = 'left' | 'right' | 'up' | 'down' | 'in' | 'out';
 export type Diorama = ReturnType<typeof createDiorama>;
 
-const FIELD_OF_VIEW = 26;
-const TARGET = new THREE.Vector3(ROOM.width / 2, 0.85, ROOM.depth / 2 - 0.1);
-const START = { azimuth: 0.62, polar: 1.17 };
-/** Below this width the text sits above the room rather than beside it. */
-const WIDE_LAYOUT = 900;
-/** Space (in pixels) taken up by the text above the room and the controls below it in the narrow layout. */
-const STACKED_HEADER = 190;
-const STACKED_FOOTER = 64;
+/** How long Trixie purrs for after each stroke, in seconds. */
+const PURR_LENGTH = 4.5;
+/** A press that moves further than this (in pixels) is turning the camera rather than stroking the cat. */
+const CLICK_TOLERANCE = 6;
 
 export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
   const { reducedMotion, onThemeShown } = options;
@@ -62,7 +67,10 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const outside = createOutside();
   const lighting = createLighting(scene);
   cat.group.position.copy(catTree.bed);
-  catTree.group.add(cat.group);
+  const hearts = createHearts();
+  const purr = createPurr();
+  hearts.group.position.copy(catTree.bed);
+  catTree.group.add(cat.group, hearts.group);
   scene.add(room.group, desk.group, catTree.group, createChess(materials), person.group, outside.group);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
@@ -73,7 +81,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   controls.rotateSpeed = 0.6;
   controls.minPolarAngle = 0.35;
   controls.maxPolarAngle = 1.54;
-  controls.target.copy(TARGET);
+  controls.target.set(...TARGET);
   // Vertical swipes still scroll the page on touch screens. Horizontal ones turn the room.
   canvas.style.touchAction = 'pan-y';
 
@@ -89,6 +97,9 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   let sky = options.theme === 'dark' ? 1 : 0;
   let lampBrightness = sky;
   let time = 0;
+  let purrRemaining = 0;
+  let affection = 0;
+  let isDisposed = false;
   let previousFrame = 0;
   let frameRequest = 0;
   let isRunning = false;
@@ -103,6 +114,66 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     onThemeShown(shownTheme);
     cat.disturb(time);
   }
+
+  function petCat() {
+    purrRemaining = PURR_LENGTH;
+    purr.play();
+    cat.disturb(time + PURR_LENGTH);
+  }
+
+  function stopPurring() {
+    purrRemaining = 0;
+    purr.fadeOut();
+  }
+
+  function updateAffection(delta: number) {
+    if (purrRemaining > 0) {
+      purrRemaining -= delta;
+      if (purrRemaining <= 0) stopPurring();
+    }
+    affection = damp(affection, purrRemaining > 0 ? 1 : 0, reducedMotion ? 1000 : 5, delta);
+  }
+
+  /** Everything in the room that responds to being clicked. */
+  const interactives: Interactive[] = [{ touchArea: cat.touchArea, outline: cat.outline, activate: petCat }];
+  const raycaster = new THREE.Raycaster();
+  const pressedAt = new THREE.Vector2();
+
+  function findInteractive({ offsetX, offsetY }: MouseEvent) {
+    const x = (offsetX / canvas.clientWidth) * 2 - 1;
+    const y = 1 - (offsetY / canvas.clientHeight) * 2;
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    const [nearest] = raycaster.intersectObjects(interactives.map(({ touchArea }) => touchArea));
+    return interactives.find(({ touchArea }) => touchArea === nearest?.object);
+  }
+
+  function highlight(highlighted?: Interactive) {
+    interactives.forEach((interactive) => interactive.outline.setVisible(interactive === highlighted));
+    canvas.style.cursor = highlighted ? 'pointer' : '';
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    pressedAt.set(event.offsetX, event.offsetY);
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    // Fingers cannot hover, and nothing should light up while the room is being turned.
+    if (event.pointerType !== 'touch' && event.buttons === 0) highlight(findInteractive(event));
+  }
+
+  function onPointerLeave() {
+    highlight();
+  }
+
+  function onClick(event: MouseEvent) {
+    const moved = Math.hypot(event.offsetX - pressedAt.x, event.offsetY - pressedAt.y);
+    if (moved <= CLICK_TOLERANCE) findInteractive(event)?.activate();
+  }
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('click', onClick);
 
   function updateRemote(delta: number) {
     if (reducedMotion) {
@@ -133,7 +204,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const darkness = smoothstep(0, 1, sky);
     const sunset = Math.sin(darkness * Math.PI) ** 2;
     lighting.update(darkness, sunset, lampBrightness);
-    outside.update(darkness, sunset);
+    outside.update(time, darkness, sunset);
     room.setLamp(lampBrightness);
     // Real screens look brighter in a dark room.
     desk.display.color.setScalar(lerp(0.88, 1, darkness));
@@ -180,7 +251,9 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const typing = screen.update(time, idleDelta, isAtKeyboard);
     if (typing.pressed) person.pressKey();
     person.update(time, reducedMotion ? 1 : delta, !typing.isPausing, pose);
-    cat.update(time, idleDelta);
+    updateAffection(delta);
+    cat.update(time, idleDelta, affection);
+    hearts.update(idleDelta, purrRemaining > 0, camera);
     catTree.update(time);
     updateLight(delta);
     updateCamera(delta);
@@ -203,21 +276,15 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
-    const isWide = width >= WIDE_LAYOUT;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
+    const { distance, offsetX, offsetY } = frameRoom(width, height);
+    interactives.forEach(({ outline }) => outline.resize(width, height));
     camera.aspect = width / height;
-    // Slide the picture, rather than the camera, to make space for the text.
-    if (isWide) camera.setViewOffset(width, height, -width * 0.18, 0, width, height);
-    else camera.setViewOffset(width, height, 0, (STACKED_FOOTER - STACKED_HEADER) / 2, width, height);
-    camera.updateProjectionMatrix();
+    camera.setViewOffset(width, height, offsetX, offsetY, width, height);
 
-    const halfHeight = isWide ? 2.05 : (1.9 * height) / Math.max(200, height - STACKED_HEADER - STACKED_FOOTER);
-    const halfWidth = 2.6;
-    const usableAspect = camera.aspect * (isWide ? 0.6 : 0.98);
-    const zoom = homeDistance ? camera.position.distanceTo(controls.target) / homeDistance : 1;
-    homeDistance =
-      Math.max(halfHeight, halfWidth / usableAspect) / Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
+    const zoom = camera.position.distanceTo(controls.target) / homeDistance;
+    homeDistance = distance;
     controls.minDistance = homeDistance * 0.3;
     controls.maxDistance = homeDistance * 1.35;
     if (cameraGoal) cameraGoal.radius = homeDistance;
@@ -229,7 +296,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   }
 
   camera.position
-    .copy(TARGET)
+    .set(...TARGET)
     .add(new THREE.Vector3().setFromSphericalCoords(homeDistance, START.polar, START.azimuth));
   resize();
   controls.update();
@@ -255,6 +322,16 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     resetCamera() {
       cameraGoal = new THREE.Spherical(homeDistance, START.polar, START.azimuth);
     },
+    petCat,
+    /** The same outline as hovering, for when Trixie's button has keyboard focus. */
+    highlightCat(isHighlighted: boolean) {
+      highlight(isHighlighted ? interactives[0] : undefined);
+    },
+    /** Draws the first frame, resolving once there is something to look at. */
+    async prepare() {
+      await renderer.compileAsync(scene, camera);
+      if (!isDisposed) render(0);
+    },
     resize,
     start() {
       if (isRunning) return;
@@ -264,11 +341,18 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     },
     stop() {
       isRunning = false;
+      stopPurring();
       cancelAnimationFrame(frameRequest);
     },
     dispose() {
+      isDisposed = true;
       isRunning = false;
       cancelAnimationFrame(frameRequest);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+      canvas.removeEventListener('click', onClick);
+      purr.dispose();
       controls.dispose();
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
