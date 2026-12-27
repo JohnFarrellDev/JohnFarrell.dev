@@ -1,17 +1,22 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import type { BodyPose } from './bodyTimeline';
+import { CHAIR_POST_Z, createChair } from './chair';
 import { type Vec3, bar, cylinder, deform, loft, mergeStatic, mesh, roundedBox } from './geometry';
-import { CHAIR, LAMP, REMOTE } from './layout';
+import { CHAIR, LAMP, REMOTE, TRIXIE } from './layout';
+import { STEP_LENGTH, createLegs } from './legs';
 import type { Materials } from './materials';
 import { createRandom, damp, lerp, smoothstep } from './math';
+import { createOutline } from './outline';
 import type { RemotePose } from './remoteTimeline';
 import { createFuzzTexture } from './textures';
 
 /*
  * Everything here is relative to the floor beneath the chair, facing the desk (-z).
  */
-const HIP: Vec3 = [0, 0.5, 0.03];
+const SEATED_HIP = 0.5;
+const STANDING_HIP = 0.965;
 const SHOULDER: Vec3 = [0.166, 0.468, -0.005];
 const UPPER_ARM = 0.27;
 const FOREARM = 0.25;
@@ -20,6 +25,8 @@ const HEAD_SCALE = 1.14;
 const REMOTE_ON_DESK = new THREE.Vector3(REMOTE.x - CHAIR.x, REMOTE.y, REMOTE.z - CHAIR.z);
 const REACH_WRIST = REMOTE_ON_DESK.clone().add(new THREE.Vector3(-0.03, 0.045, 0.075));
 const AIM_WRIST = new THREE.Vector3(0.47, 1.27, -0.04);
+/** Trixie's back, relative to the chair. Off to one side so that his arm passes beside her head. */
+const TRIXIE_BACK = new THREE.Vector3(TRIXIE.x - 0.05 - CHAIR.x, TRIXIE.y + 0.2, TRIXIE.z - CHAIR.z);
 const LAMP_TARGET = new THREE.Vector3(LAMP.x - CHAIR.x, LAMP.y, LAMP.z - CHAIR.z);
 
 export function createPerson(materials: Materials) {
@@ -36,22 +43,25 @@ export function createPerson(materials: Materials) {
     ribbing: new THREE.MeshStandardMaterial({ color: '#8c8169', roughness: 1 }),
     jeans: new THREE.MeshStandardMaterial({ color: '#1f2536', roughness: 0.9 }),
     slippers: new THREE.MeshStandardMaterial({ color: '#4a4b4d', roughness: 1 }),
-    tshirt: new THREE.MeshStandardMaterial({ color: '#2c5f96', roughness: 0.9 }),
     skin: new THREE.MeshStandardMaterial({ color: '#e6b496', roughness: 0.65 }),
   };
 
-  group.add(createChair(materials), createLegs(cloth, materials));
+  const chair = createChair(materials);
+  const legs = createLegs(cloth, materials);
+  /** Everything that gets up and walks. The chair and the remote stay behind. */
+  const body = new THREE.Group();
+  group.add(chair.group, body);
+  body.add(legs.group);
 
   const torso = createTorso(cloth, materials);
-  torso.position.set(...HIP);
   const head = createHead(cloth.skin, materials);
   head.group.position.set(0, 0.725, -0.035);
   torso.add(head.group);
-  group.add(torso);
+  body.add(torso);
 
   const left = createArm(cloth, -1);
   const right = createArm(cloth, 1);
-  group.add(left.group, right.group);
+  body.add(left.group, right.group);
 
   const remote = createRemote(materials);
   group.add(remote.group);
@@ -70,6 +80,87 @@ export function createPerson(materials: Materials) {
   let nextGlance = 6;
   let nextBlink = 2;
 
+  let hipHeight = SEATED_HIP;
+  let strides = 0;
+  let striding = 0;
+  let previous = { x: 0, z: 0, yaw: 0 };
+  const euler = new THREE.Euler();
+  const restingWrist = new THREE.Vector3();
+  const restingHand = new THREE.Quaternion();
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  const aboveHead = new THREE.Vector3();
+  const strokingWrist = new THREE.Vector3();
+  const turnedHand = new THREE.Quaternion();
+
+  /** Counts steps from how far he has actually moved, so that his feet do not slide. */
+  function updateStride({ x, z, yaw, stand }: BodyPose, delta: number) {
+    const turned = Math.abs(yaw - previous.yaw);
+    const moved = Math.hypot(x - previous.x, z - previous.z) + (turned < 1 ? turned * 0.16 : 0);
+    previous = { x, z, yaw };
+    if (delta === 0) return;
+    if (stand < 0.95) {
+      striding = 0;
+      return;
+    }
+    strides += moved / (STEP_LENGTH * 2);
+    striding = damp(striding, Math.min(1, moved / delta / 0.7), 12, delta);
+  }
+
+  /** Moves a hand from the desk to wherever it belongs while he is doing something else. */
+  function moveHandAway(side: 1 | -1, pose: BodyPose, time: number) {
+    const { away, stand, armsUp, stroke } = pose;
+    if (away === 0) return;
+
+    // On his lap while sitting and by his side while standing, swinging opposite the leg on the same side.
+    const swing = Math.cos((strides + (side === 1 ? 0.5 : 0)) * Math.PI * 2) * striding * 0.13;
+    restingWrist.set(
+      side * lerp(0.125, 0.25, stand),
+      hipHeight + lerp(0.14, 0.005, stand) + Math.abs(swing) * 0.2,
+      lerp(-0.25, 0.0, stand) + swing
+    );
+    restingHand.setFromEuler(euler.set(lerp(-0.2, -1.45, stand), 0, side * lerp(0, -1.2, stand)));
+
+    if (armsUp > 0) {
+      // Out to the sides on the way up, rather than through his face.
+      const outwards = Math.sin(armsUp * Math.PI) * 0.16;
+      restingWrist.lerp(aboveHead.set(side * 0.25, hipHeight + 0.9, -0.05), armsUp);
+      restingWrist.x += side * outwards;
+      restingHand.slerp(turnedHand.setFromEuler(euler.set(1.35, 0, side * -0.25)), armsUp);
+    }
+
+    wrist.lerp(restingWrist, away);
+    wrist.y += Math.sin(away * Math.PI) * 0.05;
+    handRotation.slerp(restingHand, away);
+
+    if (side === 1 && stroke > 0) {
+      // Along her back with the fur, then lifted back to the start.
+      const sweep = time * 4.4;
+      strokingWrist.copy(TRIXIE_BACK).sub(body.position).applyAxisAngle(upAxis, -body.rotation.y);
+      strokingWrist.y += Math.max(0, -Math.sin(sweep)) * 0.03 + Math.sin(stroke * Math.PI) * 0.08;
+      strokingWrist.z += 0.065 - Math.cos(sweep) * 0.05;
+      wrist.lerp(strokingWrist, stroke);
+      handRotation.slerp(turnedHand.setFromEuler(euler.set(-0.12 - Math.cos(sweep) * 0.12, -0.1, 0)), stroke);
+    }
+  }
+
+  function placeBody(pose: BodyPose, delta: number) {
+    const { x, z, yaw, chairYaw, bounce, stand, feetUp } = pose;
+    const width = 1 / Math.sqrt(1 + bounce);
+    chair.seat.rotation.y = chairYaw;
+    chair.seat.scale.set(width, 1 + bounce, width);
+    // Turn about the post of the chair rather than the middle of the seat.
+    body.position.set(x - Math.sin(yaw) * CHAIR_POST_Z, 0, z + (1 - Math.cos(yaw)) * CHAIR_POST_Z);
+    body.rotation.y = yaw;
+    body.scale.set(width, 1 + bounce, width);
+
+    updateStride(pose, delta);
+    // His hips drop as his legs spread, most of all when his feet are furthest apart.
+    const dip = Math.cos(strides * Math.PI * 4) * -0.012 - 0.012;
+    hipHeight = lerp(SEATED_HIP, STANDING_HIP, stand) + dip * striding;
+    torso.position.set(0, hipHeight, 0.03);
+    legs.update({ hipHeight, stand, striding, strides, feetUp });
+  }
+
   function placeArm(arm: typeof left, side: 1 | -1) {
     shoulder.set(SHOULDER[0] * side, SHOULDER[1], SHOULDER[2]);
     torso.updateMatrix();
@@ -79,14 +170,18 @@ export function createPerson(materials: Materials) {
 
   return {
     group,
+    chair,
+    remote,
     /** Called for every character that appears on the monitor. */
     pressKey() {
       const hand = random() > 0.5 ? left : right;
       hand.pressFinger(Math.floor(random() * 4));
     },
-    update(time: number, delta: number, isTyping: boolean, pose: RemotePose) {
+    update(time: number, delta: number, isTyping: boolean, pose: RemotePose, bodyPose: BodyPose) {
       typing = damp(typing, isTyping ? 1 : 0.15, 6, delta);
       const { reach, raise, press, holding } = pose;
+      const { away, stand, stroke, armsUp } = bodyPose;
+      placeBody(bodyPose, delta);
 
       // Now and then John checks the frontend on the right hand side of the monitor.
       if (time > nextGlance) {
@@ -96,24 +191,30 @@ export function createPerson(materials: Materials) {
 
       const lookingAtLamp = Math.max(raise, 0);
       torso.rotation.set(
-        -0.07 - reach * (1 - raise) * 0.1 + Math.sin(time * 1.4) * 0.006,
+        lerp(-0.07, -0.02, Math.max(stand, armsUp)) -
+          reach * (1 - raise) * 0.1 +
+          Math.sin(time * 1.4) * 0.006 -
+          // Leaning forwards to get up, sit down and reach Trixie.
+          Math.sin(stand * Math.PI) * 0.45 -
+          stroke * 0.2,
         -raise * 0.2 - reach * 0.05,
         -raise * 0.03
       );
       torso.scale.set(1, 1 + Math.sin(time * 1.4) * 0.004, 1 + Math.sin(time * 1.4) * 0.012);
 
       const typingNod = Math.sin(time * 2.1) * 0.012 * typing;
-      const headYaw = lerp(lerp(0.1, -0.16, glance), -0.5, reach);
-      const headPitch = lerp(-0.02 + typingNod, -0.3, reach);
+      const headYaw = lerp(lerp(lerp(0.1, -0.16, glance), -0.5, reach), stroke * -0.12, away);
+      const headPitch = lerp(lerp(-0.02 + typingNod, -0.3, reach), armsUp * 0.25 - stroke * 0.12, away);
       head.group.rotation.y = damp(head.group.rotation.y, lerp(headYaw, -1.1, lookingAtLamp), 9, delta);
       head.group.rotation.x = damp(head.group.rotation.x, lerp(headPitch, 0.42, lookingAtLamp), 9, delta);
 
       if (time > nextBlink) nextBlink = time + 2.5 + random() * 3;
       head.setBlink(smoothstep(0.14, 0.07, nextBlink - time) * 1);
 
-      // Left hand never leaves the keyboard.
+      // Left hand stays on the keyboard while the right one uses the remote.
       wrist.set(-0.145 + Math.sin(time * 0.9) * 0.012, 0.805 + Math.sin(time * 9) * 0.0025 * typing, -0.405);
       handRotation.setFromEuler(new THREE.Euler(0.05, -0.16, 0.04));
+      moveHandAway(-1, bodyPose, time);
       left.update(delta, 0);
       placeArm(left, -1);
 
@@ -124,6 +225,7 @@ export function createPerson(materials: Materials) {
       wrist.lerp(AIM_WRIST, raise);
       handRotation.setFromEuler(new THREE.Euler(lerp(0.05, -0.12, reach), lerp(0.16, -0.3, reach), -0.04));
       handRotation.slerp(aimRotation, raise);
+      moveHandAway(1, bodyPose, time);
       right.update(delta, holding ? 1 : 0, press);
       placeArm(right, 1);
 
@@ -147,108 +249,9 @@ export function createPerson(materials: Materials) {
 const FACE_AWAY_FROM_PALM = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.18);
 
-type Cloth = Record<'hoodie' | 'ribbing' | 'jeans' | 'slippers' | 'tshirt' | 'skin', THREE.MeshStandardMaterial>;
+export type Cloth = Record<'hoodie' | 'ribbing' | 'jeans' | 'slippers' | 'skin', THREE.MeshStandardMaterial>;
 
-function createChair({ blackPlastic, blackMetal, greyPlastic }: Materials) {
-  const chair = new THREE.Group();
-  const backMesh = new THREE.MeshStandardMaterial({
-    color: '#34363c',
-    roughness: 0.9,
-    transparent: true,
-    opacity: 0.82,
-    side: THREE.DoubleSide,
-  });
-  chair.add(
-    mesh(roundedBox(0.48, 0.075, 0.46, 0.035, 5), greyPlastic, { position: [0, 0.415, 0.02] }),
-    mesh(cylinder(0.028, 0.028, 0.26), blackMetal, { position: [0, 0.25, 0.03] }),
-    mesh(cylinder(0.045, 0.06, 0.06), blackPlastic, { position: [0, 0.1, 0.03] }),
-    mesh(bar([0, 0.36, 0.16], [0, 0.6, 0.265], 0.018), blackMetal)
-  );
-  for (let i = 0; i < 5; i++) {
-    const angle = (i / 5) * Math.PI * 2 + 0.3;
-    const x = Math.cos(angle) * 0.26;
-    const z = Math.sin(angle) * 0.26 + 0.03;
-    chair.add(
-      mesh(bar([0, 0.1, 0.03], [x, 0.065, z], 0.016), blackPlastic),
-      mesh(new THREE.SphereGeometry(0.027, 14, 10), blackPlastic, { position: [x, 0.028, z] })
-    );
-  }
-
-  // Curved mesh back within a rounded frame.
-  const bend = (point: THREE.Vector3) => {
-    point.z += -point.x * point.x * 1.1 + 0.03 + point.y * 0.12;
-  };
-  const outline = new THREE.CatmullRomCurve3(
-    [
-      [-0.19, -0.17],
-      [0, -0.185],
-      [0.19, -0.17],
-      [0.205, 0],
-      [0.18, 0.17],
-      [0, 0.19],
-      [-0.18, 0.17],
-      [-0.205, 0],
-    ].map(([x, y]) => new THREE.Vector3(x, y, 0)),
-    true
-  );
-  chair.add(
-    mesh(deform(new THREE.TubeGeometry(outline, 64, 0.013, 8, true), bend), blackPlastic, {
-      position: [0, 0.72, 0.205],
-    }),
-    mesh(deform(new THREE.PlaneGeometry(0.385, 0.35, 16, 12), bend), backMesh, { position: [0, 0.72, 0.205] })
-  );
-  return mergeStatic(chair);
-}
-
-function createLegs({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials) {
-  const legs = new THREE.Group();
-  [-1, 1].forEach((side) => {
-    const x = 0.095 * side;
-    const knee = 0.125 * side;
-    // The left foot rests a little further forward.
-    const footZ = side === -1 ? -0.42 : -0.33;
-    legs.add(
-      mesh(
-        loft(
-          [
-            { at: [x, 0.5, 0.08], rx: 0.09, rz: 0.075 },
-            { at: [x * 1.08, 0.505, -0.12], rx: 0.084, rz: 0.075 },
-            { at: [knee, 0.505, -0.36], rx: 0.064, rz: 0.062 },
-          ],
-          { dome: 1 }
-        ),
-        jeans
-      ),
-      mesh(
-        loft([
-          { at: [knee, 0.51, -0.37], rx: 0.062, rz: 0.06 },
-          { at: [knee, 0.3, (footZ - 0.37) / 2], rx: 0.058, rz: 0.06 },
-          { at: [knee, 0.09, footZ], rx: 0.054, rz: 0.058 },
-        ]),
-        jeans
-      ),
-      mesh(cylinder(0.036, 0.036, 0.05), skin, { position: [knee, 0.07, footZ] }),
-      mesh(
-        loft(
-          [
-            { at: [knee, 0.04, footZ + 0.06], rx: 0.042, rz: 0.03 },
-            { at: [knee, 0.045, footZ - 0.02], rx: 0.044, rz: 0.036 },
-            { at: [knee + side * 0.008, 0.04, footZ - 0.12], rx: 0.05, rz: 0.032 },
-            { at: [knee + side * 0.008, 0.032, footZ - 0.17], rx: 0.036, rz: 0.02 },
-          ],
-          { squareness: 2.4 }
-        ),
-        slippers
-      ),
-      mesh(roundedBox(0.098, 0.014, 0.27, 0.007), blackPlastic, {
-        position: [knee + side * 0.004, 0.008, footZ - 0.06],
-      })
-    );
-  });
-  return mergeStatic(legs);
-}
-
-function createTorso({ hoodie, ribbing, tshirt, skin }: Cloth, { whitePaint }: Materials) {
+function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials) {
   const torso = new THREE.Group();
   torso.add(
     mesh(
@@ -275,11 +278,7 @@ function createTorso({ hoodie, ribbing, tshirt, skin }: Cloth, { whitePaint }: M
       ),
       ribbing
     ),
-    mesh(cylinder(0.05, 0.056, 0.13), skin, { position: [0, 0.59, -0.01] }),
-    mesh(new THREE.TorusGeometry(0.062, 0.012, 10, 28), tshirt, {
-      position: [0, 0.556, -0.012],
-      rotation: [Math.PI / 2 + 0.2, 0, 0],
-    })
+    mesh(cylinder(0.05, 0.056, 0.13), skin, { position: [0, 0.59, -0.01] })
   );
 
   // The hood: open at the throat, thick and slouched at the back.
@@ -475,8 +474,14 @@ function createHair() {
   return merged;
 }
 
-function createRemote({ whitePaint, greyPlastic, redPlastic }: Materials) {
+function createRemote(materials: Materials) {
   const group = new THREE.Group();
+  // Its own copies, because the outline marks everything that shares a material with it.
+  const whitePaint = materials.whitePaint.clone();
+  const greyPlastic = materials.greyPlastic.clone();
+  const redPlastic = materials.redPlastic.clone();
+  // Much larger than the remote, which is only a few pixels across.
+  const touchArea = new THREE.Mesh(new THREE.SphereGeometry(0.11), new THREE.MeshBasicMaterial({ visible: false }));
   const light = new THREE.MeshBasicMaterial({ color: '#3a1512' });
   const button = mesh(cylinder(0.009, 0.009, 0.006, 18), redPlastic, { position: [0, 0.009, -0.03] });
   group.add(
@@ -494,8 +499,12 @@ function createRemote({ whitePaint, greyPlastic, redPlastic }: Materials) {
       );
     }
   }
+  const outline = createOutline(group, [whitePaint, greyPlastic, redPlastic]);
+  group.add(touchArea);
   return {
     group,
+    touchArea,
+    outline,
     setPressed(amount: number) {
       button.position.y = 0.009 - amount * 0.003;
       light.color.set(amount > 0.5 ? '#ff4a36' : '#3a1512');

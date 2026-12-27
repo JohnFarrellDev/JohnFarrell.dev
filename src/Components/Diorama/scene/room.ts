@@ -3,18 +3,33 @@ import * as THREE from 'three';
 import { type Vec3, bar, cylinder, deform, mergeStatic, mesh, roundedBox } from './geometry';
 import { LAMP, ROOM, WINDOW } from './layout';
 import type { Materials } from './materials';
+import { createOutline } from './outline';
 import { createCarpetTexture, createFuzzTexture } from './textures';
 
 const { width, depth, height, wall } = ROOM;
 
 export function createRoom(materials: Materials) {
   const group = new THREE.Group();
-  const { shell, hideWallsFacingAway } = createShell();
-  group.add(shell, createSunBlockers(), mergeStatic(createFixtures(materials)));
+  const { shell, backWall, leftWall } = createShell();
+  backWall.add(mergeStatic(createBackFixtures(materials)));
+  leftWall.add(
+    mesh(roundedBox(0.018, 0.1, depth, 0.006), materials.whitePaint, { position: [0.009, 0.05, depth / 2] })
+  );
+  group.add(shell, createSunBlockers());
 
   const lamp = createLamp(materials);
   group.add(lamp.group);
-  return { group, setLamp: lamp.setBrightness, hideWallsFacingAway };
+  return {
+    group,
+    lamp,
+    /** Anything fixed to this wall belongs in here, so that it disappears along with the wall. */
+    backWall,
+    /** From behind a wall there should be nothing left of it, or of whatever is fixed to it. */
+    hideWallsFacingAway(camera: THREE.Vector3) {
+      backWall.visible = camera.z > 0;
+      leftWall.visible = camera.x > 0;
+    },
+  };
 }
 
 /**
@@ -50,24 +65,27 @@ function createShell() {
   const windowX = (WINDOW.left + WINDOW.right) / 2;
   const windowY = (WINDOW.bottom + WINDOW.top) / 2;
   const quarter = Math.PI / 2;
-  const backEdges = new THREE.Group();
-  const leftEdges = new THREE.Group();
-  shell.add(backEdges, leftEdges);
+  const backWall = new THREE.Group();
+  const leftWall = new THREE.Group();
+  shell.add(backWall, leftWall);
   const addSheet = (w: number, h: number, position: Vec3, rotation: Vec3, material = cut, parent = shell) =>
     parent.add(mesh(new THREE.PlaneGeometry(w, h), material, { position, rotation }));
 
   shell.add(mesh(new THREE.ShapeGeometry(outline), paint));
   addSheet(depth, height, [0, height / 2, depth / 2], [0, quarter, 0], paint);
   // The cut edges along the top and ends of the walls.
-  addSheet(width + wall, wall, [(width - wall) / 2, height, -wall / 2], [-quarter, 0, 0], cut, backEdges);
-  addSheet(wall, depth, [-wall / 2, height, depth / 2], [-quarter, 0, 0], cut, leftEdges);
-  addSheet(wall, height, [width, height / 2, -wall / 2], [0, quarter, 0], cut, backEdges);
-  addSheet(wall, height, [-wall / 2, height / 2, depth], [0, 0, 0], cut, leftEdges);
+  addSheet(width + wall, wall, [(width - wall) / 2, height, -wall / 2], [-quarter, 0, 0], cut, backWall);
+  addSheet(wall, depth, [-wall / 2, height, depth / 2], [-quarter, 0, 0], cut, leftWall);
+  addSheet(wall, height, [width, height / 2, -wall / 2], [0, quarter, 0], cut, backWall);
+  addSheet(wall, height, [-wall / 2, height / 2, depth], [0, 0, 0], cut, leftWall);
+  // The ends where the two walls meet, which only show once the other wall has disappeared.
+  addSheet(wall, height, [-wall, height / 2, -wall / 2], [0, -quarter, 0], cut, backWall);
+  addSheet(wall, height, [-wall / 2, height / 2, 0], [0, Math.PI, 0], cut, leftWall);
   // The window recess.
-  addSheet(windowWidth, wall, [windowX, WINDOW.bottom, -wall / 2], [-quarter, 0, 0]);
-  addSheet(windowWidth, wall, [windowX, WINDOW.top, -wall / 2], [quarter, 0, 0]);
-  addSheet(wall, windowHeight, [WINDOW.left, windowY, -wall / 2], [0, quarter, 0]);
-  addSheet(wall, windowHeight, [WINDOW.right, windowY, -wall / 2], [0, -quarter, 0]);
+  addSheet(windowWidth, wall, [windowX, WINDOW.bottom, -wall / 2], [-quarter, 0, 0], cut, backWall);
+  addSheet(windowWidth, wall, [windowX, WINDOW.top, -wall / 2], [quarter, 0, 0], cut, backWall);
+  addSheet(wall, windowHeight, [WINDOW.left, windowY, -wall / 2], [0, quarter, 0], cut, backWall);
+  addSheet(wall, windowHeight, [WINDOW.right, windowY, -wall / 2], [0, -quarter, 0], cut, backWall);
 
   const carpet = new THREE.MeshStandardMaterial({
     map: createCarpetTexture(),
@@ -84,14 +102,7 @@ function createShell() {
       position: [(width - wall) / 2, -0.01, (depth - wall) / 2],
     })
   );
-  return {
-    shell,
-    /** From behind a wall there should be nothing left of it, including its cut edges. */
-    hideWallsFacingAway(camera: THREE.Vector3) {
-      backEdges.visible = camera.z > -wall;
-      leftEdges.visible = camera.x > -wall;
-    },
-  };
+  return { shell, backWall, leftWall };
 }
 
 /** Invisible extensions of the walls. Without them the sun would pour over the top of the open room. */
@@ -106,7 +117,7 @@ function createSunBlockers() {
   return blockers;
 }
 
-function createFixtures(materials: Materials) {
+function createBackFixtures(materials: Materials) {
   const fixtures = new THREE.Group();
   const { whitePaint, curtain, chrome } = materials;
   const windowWidth = WINDOW.right - WINDOW.left;
@@ -128,11 +139,8 @@ function createFixtures(materials: Materials) {
     mesh(roundedBox(0.1, 0.014, 0.02, 0.006), chrome, { position: [centreX - 0.02, transomY + 0.005, -0.02] })
   );
 
-  // Skirting boards.
-  fixtures.add(
-    mesh(roundedBox(width, 0.1, 0.018, 0.006), whitePaint, { position: [width / 2, 0.05, 0.009] }),
-    mesh(roundedBox(0.018, 0.1, depth, 0.006), whitePaint, { position: [0.009, 0.05, depth / 2] })
-  );
+  // Skirting board.
+  fixtures.add(mesh(roundedBox(width, 0.1, 0.018, 0.006), whitePaint, { position: [width / 2, 0.05, 0.009] }));
 
   // Curtains.
   const rail = WINDOW.top + 0.1;
@@ -147,14 +155,6 @@ function createFixtures(materials: Materials) {
   for (let x = -0.46; x <= 0.47; x += 0.046) {
     fixtures.add(mesh(roundedBox(0.026, 0.44, 0.022, 0.01), whitePaint, { position: [centreX + x, 0.42, 0.078] }));
   }
-
-  // The ceiling is cut away, so a slim beam explains what the light is hanging from.
-  fixtures.add(
-    mesh(roundedBox(0.09, 0.07, LAMP.z + 0.24, 0.01), whitePaint, {
-      position: [LAMP.x, height - 0.035, (LAMP.z + 0.24) / 2],
-    }),
-    mesh(cylinder(0.05, 0.05, 0.02), whitePaint, { position: [LAMP.x, height - 0.08, LAMP.z] })
-  );
   return fixtures;
 }
 
@@ -184,17 +184,30 @@ function createLamp(materials: Materials) {
 
   group.position.set(LAMP.x, LAMP.y, LAMP.z);
   group.add(
-    mesh(cylinder(0.005, 0.005, height - LAMP.y - 0.1, 6), materials.greyPlastic, {
-      position: [0, (height - LAMP.y - 0.1) / 2 + 0.06, 0],
-    }),
-    // The shade must not cast a shadow because the light source sits inside it.
+    // The ceiling is cut away, so the lamp simply floats. The shade must not cast a shadow because the light source sits inside it.
     mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.19, 40, 1, true), shade, { castShadow: false }),
     mesh(new THREE.SphereGeometry(0.045, 20, 14), bulb, { position: [0, -0.02, 0], castShadow: false }),
+    mesh(new THREE.TorusGeometry(0.13, 0.004, 8, 40).rotateX(Math.PI / 2), shade, {
+      position: [0, 0.095, 0],
+      castShadow: false,
+    }),
+    mesh(new THREE.TorusGeometry(0.21, 0.004, 8, 48).rotateX(Math.PI / 2), shade, {
+      position: [0, -0.095, 0],
+      castShadow: false,
+    }),
     mesh(bar([-0.13, 0.09, 0], [0.13, 0.09, 0], 0.003), materials.chrome, { castShadow: false })
   );
+  const touchArea = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.17, 0.24, 0.24, 16),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  const outline = createOutline(group, [shade]);
+  group.add(touchArea);
 
   return {
     group,
+    touchArea,
+    outline,
     setBrightness(brightness: number) {
       shade.emissiveIntensity = brightness * 0.85;
       bulb.emissiveIntensity = brightness * 3;

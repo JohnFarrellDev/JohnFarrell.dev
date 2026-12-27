@@ -43,6 +43,8 @@ export function createOutline(object: THREE.Object3D, materials: THREE.Material[
     vertexShader,
     fragmentShader,
     side: THREE.DoubleSide,
+    // Drawn last, once see-through things such as the back of the chair have been marked as covered.
+    transparent: true,
     stencilWrite: true,
     stencilRef: COVERED,
     stencilFunc: THREE.NotEqualStencilFunc,
