@@ -11,7 +11,9 @@ import {
   sampleWalkBack,
   sampleWalkThere,
 } from './bodyTimeline';
+import { type Foot, findBody } from './footsteps';
 import { BESIDE_TRIXIE, CHAIR } from './layout';
+import { getHipReach } from './legs';
 
 const { feet: _feet, ...SITTING } = AT_DESK;
 const FULL_TURN = Math.PI * 2;
@@ -77,6 +79,23 @@ describe('footsteps', () => {
       expect(down.length).toBeGreaterThan(0);
       if (stand === 1) down.forEach((foot) => expect(Math.hypot(foot.x - x, foot.z - z)).toBeLessThan(0.45));
     }
+  });
+
+  it.each(walks)('should walk upright without his hips jolting on the way $name', ({ sample, from, to }) => {
+    const heights: number[] = [];
+    for (let time = from; time <= to; time += 1 / 60) {
+      const posture = sample(time);
+      const body = findBody(posture);
+      const toBody = (foot: Foot) => ({
+        ...foot,
+        z: (foot.x - body.x) * Math.sin(posture.yaw) + (foot.z - body.z) * Math.cos(posture.yaw),
+      });
+      const { left, right } = posture.feet;
+      if (posture.stand === 1) heights.push(Math.min(0.982, getHipReach({ left: toBody(left), right: toBody(right) })));
+    }
+    // Any lower than this and he looks as though he is squatting.
+    expect(Math.min(...heights)).toBeGreaterThan(0.92);
+    heights.slice(1).forEach((height, index) => expect(Math.abs(height - heights[index])).toBeLessThan(0.015));
   });
 
   it('should move his feet smoothly from one part of the walk to the next', () => {
