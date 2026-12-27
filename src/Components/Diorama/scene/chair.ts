@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 
 import { bar, cylinder, deform, mergeStatic, mesh, roundedBox } from './geometry';
+import { CHAIR } from './layout';
 import type { Materials } from './materials';
 import { createOutline } from './outline';
-
-/** The post that the seat turns on is slightly behind the middle of the chair. */
-export const CHAIR_POST_Z = 0.03;
 
 /** The seat faces the desk (-z) and turns on its base. */
 export function createChair(materials: Materials) {
@@ -72,7 +70,7 @@ export function createChair(materials: Materials) {
   seat.add(mergeStatic(upper), touchArea);
 
   const group = new THREE.Group();
-  group.position.z = CHAIR_POST_Z;
+  group.position.z = CHAIR.postZ;
   group.add(mergeStatic(base), seat);
 
   return {

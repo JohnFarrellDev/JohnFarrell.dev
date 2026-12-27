@@ -17,7 +17,8 @@ export const MOUSE = { x: 1.1, y: DESK.height, z: 0.7 } as const;
 
 export const REMOTE = { x: 1.22, y: DESK.height + 0.012, z: 0.78 } as const;
 
-export const CHAIR = { x: 0.79, z: 1.2 } as const;
+/** The seat turns on a post, which is `postZ` behind the middle of it. */
+export const CHAIR = { x: 0.79, z: 1.2, postZ: 0.03 } as const;
 
 export const CHESS_TABLE = { x: 1.25, z: 2.24, height: 0.7 } as const;
 

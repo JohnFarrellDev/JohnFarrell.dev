@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { BodyPose } from './bodyTimeline';
-import { CHAIR_POST_Z, createChair } from './chair';
+import { createChair } from './chair';
+import { type Foot, type Side, findBody } from './footsteps';
 import { type Vec3, bar, cylinder, deform, loft, mergeStatic, mesh, roundedBox } from './geometry';
 import { CHAIR, LAMP, REMOTE, TRIXIE } from './layout';
-import { STEP_LENGTH, createLegs } from './legs';
+import { createLegs, getHipReach } from './legs';
 import type { Materials } from './materials';
-import { createRandom, damp, lerp, smoothstep } from './math';
+import { clamp, createRandom, damp, lerp, shortestTurn, smoothstep } from './math';
 import { createOutline } from './outline';
 import type { RemotePose } from './remoteTimeline';
 import { createFuzzTexture } from './textures';
@@ -80,50 +81,83 @@ export function createPerson(materials: Materials) {
   let nextGlance = 6;
   let nextBlink = 2;
 
-  let hipHeight = SEATED_HIP;
-  let strides = 0;
-  let striding = 0;
+  /** Everything about walking that follows on from where his feet are, a moment behind them so that it flows. */
+  const gait = { height: SEATED_HIP, spread: 0, armSpread: 0, sway: 0, turning: 0, speed: 0 };
   let previous = { x: 0, z: 0, yaw: 0 };
+  const hips = new THREE.Object3D();
   const euler = new THREE.Euler();
   const restingWrist = new THREE.Vector3();
   const restingHand = new THREE.Quaternion();
   const upAxis = new THREE.Vector3(0, 1, 0);
+  const lapWrist = new THREE.Vector3();
   const aboveHead = new THREE.Vector3();
   const strokingWrist = new THREE.Vector3();
   const turnedHand = new THREE.Quaternion();
 
-  /** Counts steps from how far he has actually moved, so that his feet do not slide. */
-  function updateStride({ x, z, yaw, stand }: BodyPose, delta: number) {
-    const turned = Math.abs(yaw - previous.yaw);
-    const moved = Math.hypot(x - previous.x, z - previous.z) + (turned < 1 ? turned * 0.16 : 0);
+  /** Turns a footprint in the room into one relative to his body. */
+  function toBody(foot: Foot): Foot {
+    const { x, z } = body.position;
+    const yaw = body.rotation.y;
+    return {
+      ...foot,
+      x: (foot.x - x) * Math.cos(yaw) - (foot.z - z) * Math.sin(yaw),
+      z: (foot.x - x) * Math.sin(yaw) + (foot.z - z) * Math.cos(yaw),
+      yaw: shortestTurn(yaw, foot.yaw),
+    };
+  }
+
+  function updateGait(feet: { left: Foot; right: Foot }, { x, z, yaw, stand }: BodyPose, delta: number) {
+    const standingHeight = Math.min(STANDING_HIP, getHipReach(feet));
+    const { left: leftFoot, right: rightFoot } = feet;
+    // How far the left foot is ahead of the right one. His hips turn with it and his shoulders and arms against it.
+    const spread = clamp((rightFoot.z - leftFoot.z) / 0.5, -1.2, 1.2) * smoothstep(0.7, 1, stand);
+    // His weight moves over whichever foot is on the floor.
+    const sway = Math.sin(leftFoot.swing * Math.PI) - Math.sin(rightFoot.swing * Math.PI);
+    const turned = shortestTurn(previous.yaw, yaw);
+    const moved = Math.hypot(x - previous.x, z - previous.z);
     previous = { x, z, yaw };
+
+    gait.height = stand === 1 ? damp(gait.height, standingHeight, 22, delta) : standingHeight;
+    gait.spread = damp(gait.spread, spread, 20, delta);
+    gait.armSpread = damp(gait.armSpread, spread, 8, delta);
+    gait.sway = damp(gait.sway, sway * stand, 11, delta);
     if (delta === 0) return;
-    if (stand < 0.95) {
-      striding = 0;
-      return;
-    }
-    strides += moved / (STEP_LENGTH * 2);
-    striding = damp(striding, Math.min(1, moved / delta / 0.7), 12, delta);
+    gait.turning = damp(gait.turning, clamp(turned / delta, -3, 3) * stand, 7, delta);
+    gait.speed = damp(gait.speed, (moved / delta) * stand, 6, delta);
+  }
+
+  /** Swings an arm from the shoulder, opposite the leg on the same side, with the elbow folding as it comes forward. */
+  function hangArm(side: Side) {
+    const forward = gait.armSpread * side;
+    const upper = 0.04 + forward * (forward > 0 ? 0.36 : 0.44);
+    const lower = upper + 0.24 + Math.max(0, forward) * 0.42 + gait.speed * 0.1;
+    placeShoulder(side);
+    restingWrist.set(
+      shoulder.x + side * 0.055 - side * Math.max(0, forward) * 0.05,
+      shoulder.y - (Math.cos(upper) * UPPER_ARM + Math.cos(lower) * FOREARM) * 0.985,
+      shoulder.z - (Math.sin(upper) * UPPER_ARM + Math.sin(lower) * FOREARM) * 0.985
+    );
+    // The hand trails slightly behind the forearm.
+    const drag = (gait.spread - gait.armSpread) * side * 0.35;
+    restingHand.setFromEuler(euler.set(lower - Math.PI / 2 - drag, 0, side * -1.2));
   }
 
   /** Moves a hand from the desk to wherever it belongs while he is doing something else. */
-  function moveHandAway(side: 1 | -1, pose: BodyPose, time: number) {
+  function moveHandAway(side: Side, pose: BodyPose, time: number) {
     const { away, stand, armsUp, stroke } = pose;
     if (away === 0) return;
 
-    // On his lap while sitting and by his side while standing, swinging opposite the leg on the same side.
-    const swing = Math.cos((strides + (side === 1 ? 0.5 : 0)) * Math.PI * 2) * striding * 0.13;
-    restingWrist.set(
-      side * lerp(0.125, 0.25, stand),
-      hipHeight + lerp(0.14, 0.005, stand) + Math.abs(swing) * 0.2,
-      lerp(-0.25, 0.0, stand) + swing
-    );
-    restingHand.setFromEuler(euler.set(lerp(-0.2, -1.45, stand), 0, side * lerp(0, -1.2, stand)));
+    hangArm(side);
+    if (stand < 1) {
+      const onLap = lapWrist.set(side * 0.125, hips.position.y + 0.14, -0.25);
+      restingWrist.lerp(onLap, 1 - stand);
+      restingHand.slerp(turnedHand.setFromEuler(euler.set(-0.2, 0, 0)), 1 - stand);
+    }
 
     if (armsUp > 0) {
       // Out to the sides on the way up, rather than through his face.
       const outwards = Math.sin(armsUp * Math.PI) * 0.16;
-      restingWrist.lerp(aboveHead.set(side * 0.25, hipHeight + 0.9, -0.05), armsUp);
+      restingWrist.lerp(aboveHead.set(side * 0.25, hips.position.y + 0.9, -0.05), armsUp);
       restingWrist.x += side * outwards;
       restingHand.slerp(turnedHand.setFromEuler(euler.set(1.35, 0, side * -0.25)), armsUp);
     }
@@ -144,27 +178,32 @@ export function createPerson(materials: Materials) {
   }
 
   function placeBody(pose: BodyPose, delta: number) {
-    const { x, z, yaw, chairYaw, bounce, stand, feetUp } = pose;
+    const { yaw, chairYaw, bounce, stand, feetUp } = pose;
     const width = 1 / Math.sqrt(1 + bounce);
     chair.seat.rotation.y = chairYaw;
     chair.seat.scale.set(width, 1 + bounce, width);
-    // Turn about the post of the chair rather than the middle of the seat.
-    body.position.set(x - Math.sin(yaw) * CHAIR_POST_Z, 0, z + (1 - Math.cos(yaw)) * CHAIR_POST_Z);
+    const { x, z } = findBody(pose);
+    body.position.set(x, 0, z);
     body.rotation.y = yaw;
     body.scale.set(width, 1 + bounce, width);
 
-    updateStride(pose, delta);
-    // His hips drop as his legs spread, most of all when his feet are furthest apart.
-    const dip = Math.cos(strides * Math.PI * 4) * -0.012 - 0.012;
-    hipHeight = lerp(SEATED_HIP, STANDING_HIP, stand) + dip * striding;
-    torso.position.set(0, hipHeight, 0.03);
-    legs.update({ hipHeight, stand, striding, strides, feetUp });
+    const feet = { left: toBody(pose.feet.left), right: toBody(pose.feet.right) };
+    updateGait(feet, pose, delta);
+    hips.position.set(gait.sway * 0.022, lerp(SEATED_HIP, gait.height, stand), 0.03);
+    // The hip above the swinging leg moves forwards and drops a little.
+    hips.rotation.set(0, gait.spread * -0.13, gait.sway * 0.05);
+    legs.update({ feet, hips, stand, feetUp });
+    torso.position.copy(hips.position);
   }
 
-  function placeArm(arm: typeof left, side: 1 | -1) {
+  function placeShoulder(side: Side) {
     shoulder.set(SHOULDER[0] * side, SHOULDER[1], SHOULDER[2]);
     torso.updateMatrix();
     shoulder.applyMatrix4(torso.matrix);
+  }
+
+  function placeArm(arm: typeof left, side: Side) {
+    placeShoulder(side);
     arm.reachFor(shoulder, wrist, handRotation);
   }
 
@@ -196,16 +235,26 @@ export function createPerson(materials: Materials) {
           Math.sin(time * 1.4) * 0.006 -
           // Leaning forwards to get up, sit down and reach Trixie.
           Math.sin(stand * Math.PI) * 0.45 -
-          stroke * 0.2,
-        -raise * 0.2 - reach * 0.05,
-        -raise * 0.03
+          stroke * 0.2 -
+          gait.speed * 0.06,
+        // His shoulders turn against his hips as he walks, and lead the way into a turn.
+        gait.armSpread * 0.15 + gait.turning * 0.05 - raise * 0.2 - reach * 0.05,
+        // Leaning into the turn, with his shoulders staying more level than his hips.
+        gait.sway * -0.02 + gait.turning * gait.speed * 0.025 - raise * 0.03
       );
       torso.scale.set(1, 1 + Math.sin(time * 1.4) * 0.004, 1 + Math.sin(time * 1.4) * 0.012);
 
       const typingNod = Math.sin(time * 2.1) * 0.012 * typing;
-      const headYaw = lerp(lerp(lerp(0.1, -0.16, glance), -0.5, reach), stroke * -0.12, away);
-      const headPitch = lerp(lerp(-0.02 + typingNod, -0.3, reach), armsUp * 0.25 - stroke * 0.12, away);
+      // He looks where he is going: ahead of a turn, and straight on while his shoulders swing.
+      const turnHead = gait.turning * 0.16 - gait.armSpread * 0.13 - stroke * 0.12;
+      const headYaw = lerp(lerp(lerp(0.1, -0.16, glance), -0.5, reach), turnHead, away);
+      const headPitch = lerp(
+        lerp(-0.02 + typingNod, -0.3, reach),
+        armsUp * 0.25 - stroke * 0.12 + gait.speed * 0.05,
+        away
+      );
       head.group.rotation.y = damp(head.group.rotation.y, lerp(headYaw, -1.1, lookingAtLamp), 9, delta);
+      head.group.rotation.z = gait.sway * 0.015;
       head.group.rotation.x = damp(head.group.rotation.x, lerp(headPitch, 0.42, lookingAtLamp), 9, delta);
 
       if (time > nextBlink) nextBlink = time + 2.5 + random() * 3;
