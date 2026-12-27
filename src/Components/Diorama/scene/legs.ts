@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 
 import type { Feet, Foot, Side } from './footsteps';
-import { cylinder, loft, mergeStatic, mesh, roundedBox } from './geometry';
-import type { Materials } from './materials';
+import { cylinder, loft, mergeStatic, mesh } from './geometry';
 import { lerp } from './math';
 import type { Cloth } from './person';
 
@@ -42,7 +41,7 @@ export function getHipReach({ left, right }: Feet) {
   );
 }
 
-export function createLegs(cloth: Cloth, materials: Materials) {
+export function createLegs(cloth: Cloth) {
   const group = new THREE.Group();
   const pelvis = mesh(
     loft(
@@ -57,7 +56,7 @@ export function createLegs(cloth: Cloth, materials: Materials) {
     ),
     cloth.jeans
   );
-  const legs = ([-1, 1] as const).map((side) => ({ side, ...createLeg(cloth, materials, side) }));
+  const legs = ([-1, 1] as const).map((side) => ({ side, ...createLeg(cloth, side) }));
   group.add(pelvis, ...legs.map((leg) => leg.group));
 
   const hip = new THREE.Vector3();
@@ -79,7 +78,7 @@ export function createLegs(cloth: Cloth, materials: Materials) {
   };
 }
 
-function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials, side: Side) {
+function createLeg({ jeans, socks, skin }: Cloth, side: Side) {
   const group = new THREE.Group();
   const thigh = mesh(
     loft(
@@ -107,16 +106,15 @@ function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials
     mesh(
       loft(
         [
-          { at: [0, -0.05, 0.06], rx: 0.042, rz: 0.03 },
-          { at: [0, -0.045, -0.02], rx: 0.044, rz: 0.036 },
-          { at: [outward, -0.05, -0.12], rx: 0.05, rz: 0.032 },
-          { at: [outward, -0.058, -0.17], rx: 0.036, rz: 0.02 },
+          { at: [0, -0.059, 0.06], rx: 0.042, rz: 0.03 },
+          { at: [0, -0.05, -0.02], rx: 0.044, rz: 0.039 },
+          { at: [outward, -0.057, -0.12], rx: 0.05, rz: 0.032 },
+          { at: [outward, -0.067, -0.17], rx: 0.036, rz: 0.02 },
         ],
         { squareness: 2.4 }
       ),
-      slippers
-    ),
-    mesh(roundedBox(0.098, 0.014, 0.27, 0.007), blackPlastic, { position: [outward / 2, -0.082, -0.06] })
+      socks
+    )
   );
   const foot = mergeStatic(parts);
   foot.rotation.order = 'YXZ';

@@ -20,7 +20,14 @@ export const REMOTE = { x: 1.22, y: DESK.height + 0.012, z: 0.78 } as const;
 /** The seat turns on a post, which is `postZ` behind the middle of it. */
 export const CHAIR = { x: 0.79, z: 1.2, postZ: 0.03 } as const;
 
-export const CHESS_TABLE = { x: 1.25, z: 2.24, height: 0.7 } as const;
+/** Not quite straight, as nobody lines up a folding table. */
+export const CHESS_TABLE = { x: 1.25, z: 2.24, height: 0.7, yaw: -0.06 } as const;
+
+/**
+ * John's side of the chess table, with his back to the wall. The chair waits far enough out for him to get into it, and
+ * is pulled in by `pullsIn` once he is sitting.
+ */
+export const CHESS_CHAIR = { x: 0.34, z: CHESS_TABLE.z, pullsIn: 0.27 } as const;
 
 export const CAT_TREE = { x: 3.02, z: 0.46, bedHeight: 1.42 } as const;
 
@@ -32,4 +39,5 @@ export const BESIDE_TRIXIE = { x: TRIXIE.x - 0.38, z: TRIXIE.z + 0.41 } as const
 
 export const LIGHT_SWITCH = { x: 2.24, y: 1.22 } as const;
 
-export const LAMP = { x: ROOM.width / 2, y: 1.98, z: ROOM.depth / 2 } as const;
+/** A standing lamp near the front corner, between the drawers and the cat tree in the opening view. `y` is the middle of its shade. */
+export const LAMP = { x: 3.42, y: 1.5, z: 2.3 } as const;

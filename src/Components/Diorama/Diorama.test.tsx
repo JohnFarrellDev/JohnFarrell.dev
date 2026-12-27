@@ -8,6 +8,9 @@ const scene = {
   resetCamera: vi.fn(),
   activate: vi.fn(),
   highlight: vi.fn(),
+  leaveChess: vi.fn(),
+  restartChess: vi.fn(),
+  pressChessKey: vi.fn(() => true),
   prepare: vi.fn(),
   resize: vi.fn(),
   start: vi.fn(),
@@ -94,6 +97,7 @@ describe('Diorama', () => {
   it.each([
     ['Stroke Trixie', 'trixie'],
     ['Spin the chair', 'chair'],
+    ['Play chess against me', 'chess'],
   ])('should offer "%s" without a mouse', async (name, target) => {
     await renderDiorama();
     (await screen.findByRole('button', { name })).focus();
@@ -101,6 +105,30 @@ describe('Diorama', () => {
 
     expect(scene.highlight).toHaveBeenLastCalledWith(target);
     expect(scene.activate.mock.calls).toEqual([[target]]);
+  });
+
+  it('should show how a game of chess is going and give a way out of it', async () => {
+    await renderDiorama();
+    await screen.findByRole('group', { name: 'Camera' });
+    const { onChessChanged } = createDiorama.mock.calls[0][1];
+
+    act(() => onChessChanged({ message: 'John played e5. Your move.', isOver: false, cursor: '' }));
+    expect(screen.getByRole('status')).toHaveTextContent('John played e5. Your move.');
+    expect(screen.queryByRole('button', { name: 'Play chess against me' })).not.toBeInTheDocument();
+    // The board has the focus from the start, so the arrow keys work straight away.
+    await userEvent.keyboard('{ArrowUp}');
+    expect(scene.pressChessKey).toHaveBeenCalledWith('ArrowUp');
+
+    act(() => onChessChanged({ message: 'Checkmate. You win!', isOver: true, cursor: '' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Play again' }));
+    expect(scene.restartChess).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Leave game' }));
+    await userEvent.keyboard('{Escape}');
+    expect(scene.leaveChess).toHaveBeenCalledTimes(2);
+
+    act(() => onChessChanged(null));
+    expect(screen.queryByRole('region', { name: 'Chess game' })).not.toBeInTheDocument();
   });
 
   it('should still change theme when 3D graphics are unavailable', async () => {

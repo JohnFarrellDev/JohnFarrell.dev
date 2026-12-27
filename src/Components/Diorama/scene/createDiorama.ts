@@ -7,10 +7,11 @@ import type { HeroTheme } from '@/Utilities/heroTheme';
 import { createCat } from './cat';
 import { createCatTree } from './catTree';
 import { createChess } from './chess';
+import { type ChessStatus, createChessMatch } from './chessMatch';
 import { createDesk } from './desk';
-import { FIELD_OF_VIEW, START, TARGET, frameRoom } from './framing';
+import { FIELD_OF_VIEW, START, TARGET, frameBoard, frameRoom } from './framing';
 import { createHearts } from './hearts';
-import { ROOM } from './layout';
+import { CHESS_TABLE, ROOM } from './layout';
 import { createLightSwitch } from './lightSwitch';
 import { createLighting } from './lighting';
 import { createMaterials } from './materials';
@@ -26,31 +27,40 @@ import { createScreen } from './screen';
 import { createWheelLatch, wheelZoomFactor } from './wheelZoom';
 
 interface DioramaOptions {
+  /** The part of the page that the room should fill. */
+  stage?: HTMLElement;
   theme: HeroTheme;
   reducedMotion: boolean;
   /** Called at the moment the remote is pressed, so that the page can change along with the room. */
   onThemeShown: (theme: HeroTheme) => void;
   /** Called when something that controls the light is clicked. The page answers with `setTheme`. */
   onThemeToggled: () => void;
+  /** Called as a game of chess goes on, and with null once it has been left. */
+  onChessChanged: (status: ChessStatus | null) => void;
 }
 
 interface Interactive {
-  touchArea: THREE.Object3D;
+  touchAreas: THREE.Object3D[];
   outline: ReturnType<typeof createOutline>;
   activate: () => void;
 }
 
 export type CameraMove = 'left' | 'right' | 'up' | 'down' | 'in' | 'out';
 /** What the page's own buttons can reach, for anybody not using a pointer. */
-export type Target = 'trixie' | 'chair';
+export type Target = 'trixie' | 'chair' | 'chess';
 export type Diorama = ReturnType<typeof createDiorama>;
 
 /** A press that moves further than this (in pixels) is turning the camera rather than clicking on something. */
 const CLICK_TOLERANCE = 6;
 const ROOM_BOUNDS = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(ROOM.width, ROOM.height, ROOM.depth));
+/** The chess table with some room around it, and John on the far side. */
+const GAME_BOUNDS = new THREE.Box3(
+  new THREE.Vector3(0.2, 0, CHESS_TABLE.z - 0.42),
+  new THREE.Vector3(CHESS_TABLE.x + 0.48, 1.3, CHESS_TABLE.z + 0.42)
+);
 
 export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
-  const { reducedMotion, onThemeShown, onThemeToggled } = options;
+  const { reducedMotion, onThemeShown, onThemeToggled, onChessChanged } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -70,6 +80,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const desk = createDesk(materials, screen.texture);
   const catTree = createCatTree(materials);
   const cat = createCat();
+  const chess = createChess(materials);
   const person = createPerson(materials);
   const outside = createOutside();
   const lightSwitch = createLightSwitch();
@@ -79,7 +90,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const purr = createPurr();
   hearts.group.position.copy(catTree.bed);
   catTree.group.add(cat.group, hearts.group);
-  scene.add(room.group, desk.group, catTree.group, createChess(materials), person.group, outside.group);
+  scene.add(room.group, desk.group, catTree.group, chess.group, person.group, outside.group);
   room.backWall.add(lightSwitch.group);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
@@ -94,10 +105,17 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   // Vertical swipes still scroll the page on touch screens. Horizontal ones turn the room.
   canvas.style.touchAction = 'pan-y';
 
-  let homeDistance = 9;
+  let view: 'room' | 'board' = 'room';
+  let framing = getFraming();
+  const limits = { min: 0, max: Infinity };
+  /** On the way between the room and the chessboard. */
+  let isRefocusing = false;
+  const pictureOffset = new THREE.Vector2(framing.offsetX, framing.offsetY);
   /** Where the camera buttons are taking the camera, or null while it is under the pointer's control. */
   let cameraGoal: THREE.Spherical | null = null;
-  controls.addEventListener('start', () => (cameraGoal = null));
+  controls.addEventListener('start', () => {
+    if (!isRefocusing) cameraGoal = null;
+  });
 
   let wantedTheme = options.theme;
   let shownTheme = options.theme;
@@ -128,6 +146,32 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     onStrokeEnd: purr.fadeOut,
   });
 
+  const match = createChessMatch({
+    board: chess.board,
+    reducedMotion,
+    isJohnReady: routine.isAtBoard,
+    onChange: onChessChanged,
+  });
+
+  function startChess() {
+    highlight();
+    routine.playChess(true);
+    if (view !== 'board') focusOn('board');
+    match.start().catch((error) => {
+      console.warn('The chess game could not be loaded', error);
+      leaveChess();
+    });
+  }
+
+  function leaveChess() {
+    if (!match.isPlaying()) return;
+    controls.enabled = true;
+    canvas.style.cursor = '';
+    match.leave();
+    routine.playChess(false);
+    focusOn('room');
+  }
+
   /** Everything in the room that responds to being clicked. */
   const trixie: Interactive = {
     ...pick(cat),
@@ -143,13 +187,16 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     ...pick(control),
     activate: onThemeToggled,
   }));
-  const targets: Record<Target, Interactive> = { trixie, chair };
+  const chessTable: Interactive = { touchAreas: chess.touchAreas, outline: chess.outline, activate: startChess };
+  const targets: Record<Target, Interactive> = { trixie, chair, chess: chessTable };
   // The chair does not spin with reduced motion, so it should not look as though it would.
-  const interactives = [trixie, wallSwitch, lamp, remoteControl, ...(reducedMotion ? [] : [chair])];
+  const interactives = [trixie, wallSwitch, lamp, remoteControl, chessTable, ...(reducedMotion ? [] : [chair])];
   const raycaster = new THREE.Raycaster();
   const pressedAt = new THREE.Vector2();
+  /** Whether the pointer went down on one of the visitor's chess pieces, which it can then drag. */
+  let isPressingPiece = false;
 
-  function aimAt({ offsetX, offsetY }: MouseEvent) {
+  function aimAt({ offsetX, offsetY }: Pick<MouseEvent, 'offsetX' | 'offsetY'>) {
     const x = (offsetX / canvas.clientWidth) * 2 - 1;
     const y = 1 - (offsetY / canvas.clientHeight) * 2;
     raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -159,8 +206,8 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     aimAt(event);
     // The light switch disappears along with its wall.
     const reachable = room.backWall.visible ? interactives : interactives.filter((it) => it !== wallSwitch);
-    const [nearest] = raycaster.intersectObjects(reachable.map(({ touchArea }) => touchArea));
-    return interactives.find(({ touchArea }) => touchArea === nearest?.object);
+    const [nearest] = raycaster.intersectObjects(reachable.flatMap(({ touchAreas }) => touchAreas));
+    return interactives.find(({ touchAreas }) => touchAreas.includes(nearest?.object));
   }
 
   function highlight(highlighted?: Interactive) {
@@ -168,22 +215,62 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     canvas.style.cursor = highlighted ? 'pointer' : '';
   }
 
+  function hasDragged({ offsetX, offsetY }: MouseEvent) {
+    return Math.hypot(offsetX - pressedAt.x, offsetY - pressedAt.y) > CLICK_TOLERANCE;
+  }
+
   function onPointerDown(event: PointerEvent) {
+    if (!event.isPrimary) return;
     pressedAt.set(event.offsetX, event.offsetY);
+    isPressingPiece = false;
+    if (!match.isPlaying() || event.button !== 0) return;
+    aimAt(event);
+    isPressingPiece = match.pickUp(raycaster.ray);
+    if (!isPressingPiece) return;
+    // Otherwise the camera would turn along with the piece.
+    controls.enabled = false;
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = 'grabbing';
+  }
+
+  function onPointerUp(event: PointerEvent) {
+    if (!event.isPrimary || !match.isHolding()) return;
+    controls.enabled = true;
+    canvas.style.cursor = '';
+    aimAt(event);
+    match.putDown(event.type === 'pointerup' ? raycaster.ray : null, hasDragged(event));
+  }
+
+  /** Dragging a piece should not scroll the page as well. */
+  function onTouchStart(event: TouchEvent) {
+    if (match.isHolding() && event.cancelable) event.preventDefault();
   }
 
   function onPointerMove(event: PointerEvent) {
+    if (match.isPlaying()) {
+      aimAt(event);
+      if (match.isHolding() && hasDragged(event)) match.drag(raycaster.ray);
+      else if (event.buttons === 0) canvas.style.cursor = match.canClick(raycaster.ray) ? 'pointer' : '';
+      return;
+    }
     // Fingers cannot hover, and nothing should light up while the room is being turned.
     if (event.pointerType !== 'touch' && event.buttons === 0) highlight(findInteractive(event));
   }
 
   function onPointerLeave() {
-    highlight();
+    if (!match.isPlaying()) highlight();
   }
 
   function onClick(event: MouseEvent) {
-    const moved = Math.hypot(event.offsetX - pressedAt.x, event.offsetY - pressedAt.y);
-    if (moved <= CLICK_TOLERANCE) findInteractive(event)?.activate();
+    if (hasDragged(event) || isPressingPiece) return;
+    if (!match.isPlaying()) {
+      findInteractive(event)?.activate();
+      return;
+    }
+    aimAt(event);
+    // Clicking well away from the game leaves it.
+    if (raycaster.ray.intersectsBox(GAME_BOUNDS)) match.click(raycaster.ray);
+    else leaveChess();
   }
 
   const isZoomingWithWheel = createWheelLatch();
@@ -192,8 +279,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     // The browser is already scrolling the page, or the room is being turned.
     if (!event.cancelable || event.buttons !== 0 || event.deltaY === 0) return false;
     const { radius } = getCameraGoal();
-    const hasRoomToZoom =
-      event.deltaY < 0 ? radius > controls.minDistance * 1.001 : radius < controls.maxDistance * 0.999;
+    const hasRoomToZoom = event.deltaY < 0 ? radius > limits.min * 1.001 : radius < limits.max * 0.999;
     if (!hasRoomToZoom) return false;
     aimAt(event);
     return raycaster.ray.intersectsBox(ROOM_BOUNDS);
@@ -212,7 +298,11 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   }
 
   canvas.addEventListener('wheel', onWheel, { capture: true, passive: false });
-  canvas.addEventListener('pointerdown', onPointerDown);
+  // Before OrbitControls hears about it.
+  canvas.addEventListener('pointerdown', onPointerDown, { capture: true });
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('touchstart', onTouchStart, { passive: false });
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('click', onClick);
@@ -224,7 +314,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
 
   function zoomCamera(factor: number) {
     const goal = getCameraGoal();
-    goal.radius = clamp(goal.radius * factor, controls.minDistance, controls.maxDistance);
+    goal.radius = clamp(goal.radius * factor, limits.min, limits.max);
     cameraGoal = goal;
   }
 
@@ -243,11 +333,57 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     desk.display.color.setScalar(lerp(0.88, 1, darkness));
   }
 
+  function getFraming() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (view === 'board') return frameBoard(width, height);
+    if (!options.stage) return frameRoom(width, height);
+    const stage = options.stage.getBoundingClientRect();
+    const { left, top } = canvas.getBoundingClientRect();
+    return frameRoom(width, height, {
+      x: stage.left - left,
+      y: stage.top - top,
+      width: stage.width,
+      height: stage.height,
+    });
+  }
+
+  function applyFraming() {
+    framing = getFraming();
+    limits.min = framing.distance * (view === 'board' ? 0.55 : 0.3);
+    limits.max = framing.distance * 1.35;
+  }
+
+  function focusOn(next: typeof view) {
+    view = next;
+    applyFraming();
+    cameraGoal = new THREE.Spherical(framing.distance, framing.polar, framing.azimuth);
+    isRefocusing = true;
+  }
+
+  /** Moves what the camera is looking at, and where that is in the picture. */
+  function refocus(speed: number, delta: number) {
+    const target = new THREE.Vector3(...framing.target);
+    controls.target.lerp(target, damp(0, 1, speed, delta));
+    pictureOffset.lerp(new THREE.Vector2(framing.offsetX, framing.offsetY), damp(0, 1, speed, delta));
+    if (controls.target.distanceTo(target) < 0.002) {
+      controls.target.copy(target);
+      pictureOffset.set(framing.offsetX, framing.offsetY);
+      isRefocusing = false;
+    }
+    offsetPicture();
+  }
+
+  function offsetPicture() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    camera.setViewOffset(width, height, pictureOffset.x, pictureOffset.y, width, height);
+  }
+
   function updateCamera(delta: number) {
     if (cameraGoal) {
       const offset = camera.position.clone().sub(controls.target);
       const current = new THREE.Spherical().setFromVector3(offset);
-      const speed = reducedMotion ? 1000 : 7;
+      const speed = reducedMotion ? 1000 : isRefocusing ? 3.6 : 7;
+      if (isRefocusing) refocus(speed, delta);
       const turn = shortestTurn(current.theta, cameraGoal.theta);
       const turned = damp(0, turn, speed, delta);
       current.theta += turned;
@@ -256,8 +392,11 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       camera.position.copy(controls.target).add(offset.setFromSpherical(current));
       const remaining =
         Math.abs(turn - turned) + Math.abs(current.phi - cameraGoal.phi) + Math.abs(current.radius - cameraGoal.radius);
-      if (remaining < 0.002) cameraGoal = null;
+      if (remaining < 0.002 && !isRefocusing) cameraGoal = null;
     }
+    // Only held to the limits once it has arrived, as the room is seen from much further away than the board.
+    controls.minDistance = cameraGoal ? 0 : limits.min;
+    controls.maxDistance = cameraGoal ? Infinity : limits.max;
     controls.update();
     room.hideWallsFacingAway(camera.position);
   }
@@ -283,7 +422,12 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const { remote, body, isAtKeyboard } = routine.update(delta, wantedTheme !== shownTheme);
     const typing = screen.update(time, idleDelta, isAtKeyboard);
     if (typing.pressed) person.pressKey();
-    person.update(time, reducedMotion ? 1 : delta, isAtKeyboard && !typing.isPausing, remote, body);
+    match.update(delta);
+    chess.setChair(body.atBoard);
+    person.update(time, reducedMotion ? 1 : delta, isAtKeyboard && !typing.isPausing, remote, body, {
+      hand: chess.board.hand,
+      isThinking: match.isThinking(),
+    });
     affection = damp(affection, routine.isStroking() ? 1 : 0, reducedMotion ? 1000 : 5, delta);
     cat.update(time, idleDelta, affection);
     hearts.update(idleDelta, routine.isStroking(), camera);
@@ -311,26 +455,26 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     if (!width || !height) return;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
-    const { distance, offsetX, offsetY } = frameRoom(width, height);
+    const previousDistance = framing.distance;
+    applyFraming();
     interactives.forEach(({ outline }) => outline.resize(width, height));
     camera.aspect = width / height;
-    camera.setViewOffset(width, height, offsetX, offsetY, width, height);
+    if (!isRefocusing) pictureOffset.set(framing.offsetX, framing.offsetY);
+    offsetPicture();
 
-    const zoom = camera.position.distanceTo(controls.target) / homeDistance;
-    homeDistance = distance;
-    controls.minDistance = homeDistance * 0.3;
-    controls.maxDistance = homeDistance * 1.35;
-    if (cameraGoal) cameraGoal.radius = homeDistance;
+    if (cameraGoal) cameraGoal.radius = framing.distance;
+    if (isRefocusing) return;
+    const zoom = camera.position.distanceTo(controls.target) / previousDistance;
     const offset = camera.position
       .clone()
       .sub(controls.target)
-      .setLength(homeDistance * zoom);
+      .setLength(framing.distance * zoom);
     camera.position.copy(controls.target).add(offset);
   }
 
   camera.position
     .set(...TARGET)
-    .add(new THREE.Vector3().setFromSphericalCoords(homeDistance, START.polar, START.azimuth));
+    .add(new THREE.Vector3().setFromSphericalCoords(framing.distance, START.polar, START.azimuth));
   resize();
   controls.update();
 
@@ -351,7 +495,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       cameraGoal = goal;
     },
     resetCamera() {
-      cameraGoal = new THREE.Spherical(homeDistance, START.polar, START.azimuth);
+      cameraGoal = new THREE.Spherical(framing.distance, framing.polar, framing.azimuth);
     },
     activate(target: Target) {
       targets[target].activate();
@@ -360,6 +504,10 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     highlight(target: Target | null) {
       highlight(target ? targets[target] : undefined);
     },
+    leaveChess,
+    restartChess: startChess,
+    /** Plays from the keyboard. Returns whether the key did anything. */
+    pressChessKey: (key: string) => match.isPlaying() && match.pressKey(key),
     /** Draws the first frame, resolving once there is something to look at. */
     async prepare() {
       await renderer.compileAsync(scene, camera);
@@ -383,7 +531,10 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       isRunning = false;
       cancelAnimationFrame(frameRequest);
       canvas.removeEventListener('wheel', onWheel, { capture: true });
-      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('click', onClick);
@@ -400,8 +551,8 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   };
 }
 
-function pick({ touchArea, outline }: Pick<Interactive, 'touchArea' | 'outline'>) {
-  return { touchArea, outline };
+function pick({ touchArea, outline }: { touchArea: THREE.Object3D } & Pick<Interactive, 'outline'>) {
+  return { touchAreas: [touchArea], outline };
 }
 
 function disposeMaterial(material: THREE.Material) {

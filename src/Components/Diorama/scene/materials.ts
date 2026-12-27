@@ -22,6 +22,8 @@ export function createMaterials() {
     curtain: standard('#8d7c5f', 0.95, { side: THREE.DoubleSide }),
     lightWood: standard('#d9a862', 0.45),
     ebony: standard('#1b1a1c', 0.38),
+    // Lighter than the dark squares, or the black pieces would vanish on them by night.
+    darkWood: standard('#4b352c', 0.4),
     blueMetal: standard('#24407a', 0.35, { metalness: 0.4 }),
     redPlastic: standard('#c63a31', 0.6),
   };

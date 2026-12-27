@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { type Vec3, bar, cylinder, deform, mergeStatic, mesh, roundedBox, tube } from './geometry';
+import { type Vec3, bar, cylinder, deform, mergeStatic, mesh, roundedBox } from './geometry';
 import { DESK, KEYBOARD, MONITOR, MOUSE } from './layout';
 import type { Materials } from './materials';
 
@@ -135,7 +135,7 @@ function createSpeakers({ blackPlastic, greyPlastic }: Materials) {
   return speakers;
 }
 
-function createTower({ blackPlastic, blackMetal, whitePaint }: Materials) {
+function createTower({ blackPlastic, blackMetal }: Materials) {
   const tower = new THREE.Group();
   const glass = new THREE.MeshStandardMaterial({ color: '#15171b', roughness: 0.12, metalness: 0.3 });
   const redGlow = new THREE.MeshBasicMaterial({ color: '#ff3b2f' });
@@ -146,8 +146,7 @@ function createTower({ blackPlastic, blackMetal, whitePaint }: Materials) {
     mesh(roundedBox(0.25, 0.42, 0.42, 0.008), blackPlastic, { position: [0, 0.23, 0] }),
     mesh(roundedBox(0.17, 0.36, 0.008, 0.003), glass, { position: [-0.03, 0.235, 0.21] }),
     mesh(roundedBox(0.008, 0.36, 0.34, 0.003), glass, { position: [0.125, 0.235, 0] }),
-    mesh(new THREE.BoxGeometry(0.014, 0.02, 0.003), blueGlow, { position: [0.09, 0.39, 0.211], castShadow: false }),
-    mesh(new THREE.PlaneGeometry(0.7, 0.03), whitePaint, { position: [-0.55, 0.03, 0.02], castShadow: false })
+    mesh(new THREE.BoxGeometry(0.014, 0.02, 0.003), blueGlow, { position: [0.09, 0.39, 0.211], castShadow: false })
   );
   [0.33, 0.21].forEach((y) =>
     tower.add(
@@ -164,34 +163,6 @@ function createTower({ blackPlastic, blackMetal, whitePaint }: Materials) {
   tower.add(mesh(roundedBox(0.15, 0.022, 0.11, 0.008), blackMetal, { position: [0.02, 0.452, -0.08] }));
   [-0.05, 0.02, 0.09].forEach((x) =>
     tower.add(mesh(bar([x, 0.46, -0.12], [x + (x - 0.02) * 0.3, 0.58, -0.15], 0.005), blackMetal))
-  );
-
-  tower.add(
-    mesh(
-      tube(
-        [
-          [-0.1, 0.4, -0.2],
-          [-0.2, 0.18, -0.22],
-          [-0.42, 0.06, -0.12],
-          [-0.5, 0.03, 0],
-        ],
-        0.004
-      ),
-      blackPlastic
-    ),
-    mesh(
-      tube(
-        [
-          [-0.32, 0.7, -0.14],
-          [-0.34, 0.4, -0.2],
-          [-0.22, 0.24, -0.24],
-          [-0.1, 0.3, -0.21],
-        ],
-        0.004
-      ),
-      blackPlastic
-    ),
-    mesh(roundedBox(0.3, 0.03, 0.05, 0.01), whitePaint, { position: [-0.62, 0.018, 0.02], rotation: [0, 0.2, 0] })
   );
   return tower;
 }

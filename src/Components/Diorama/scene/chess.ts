@@ -1,184 +1,118 @@
 import * as THREE from 'three';
 
-import { POSITION, type Piece, type PieceType, parsePosition } from './chessPosition';
-import { bar, cylinder, mergeStatic, mesh, roundedBox } from './geometry';
-import { CHESS_TABLE } from './layout';
+import { BOARD_SIZE, createChessBoard } from './chessBoard';
+import { bar, mergeStatic, mesh, roundedBox } from './geometry';
+import { CHESS_CHAIR, CHESS_TABLE } from './layout';
 import type { Materials } from './materials';
-import { CHESSBOARD_PLAYABLE, createChessboardTexture } from './textures';
+import { createOutline } from './outline';
+import { createChessboardTexture } from './textures';
 
-const BOARD_SIZE = 0.54;
-const SQUARE = (BOARD_SIZE * CHESSBOARD_PLAYABLE) / 8;
+const SURFACE = 0.0225;
 
-/** Half silhouettes as [radius, height] pairs, spun into shape on the lathe. */
-const PROFILES: Record<PieceType, [number, number][]> = {
-  p: [
-    [0.42, 0],
-    [0.42, 0.12],
-    [0.3, 0.2],
-    [0.17, 0.42],
-    [0.15, 0.62],
-    [0.27, 0.68],
-    [0.16, 0.74],
-    [0.25, 0.88],
-    [0.22, 1.04],
-    [0, 1.14],
-  ],
-  r: [
-    [0.44, 0],
-    [0.44, 0.14],
-    [0.32, 0.24],
-    [0.24, 0.5],
-    [0.22, 0.95],
-    [0.32, 1.05],
-    [0.34, 1.32],
-    [0.22, 1.32],
-    [0.22, 1.2],
-    [0, 1.2],
-  ],
-  n: [
-    [0.44, 0],
-    [0.44, 0.14],
-    [0.34, 0.24],
-    [0.28, 0.4],
-    [0, 0.42],
-  ],
-  b: [
-    [0.44, 0],
-    [0.44, 0.14],
-    [0.3, 0.26],
-    [0.18, 0.6],
-    [0.15, 0.95],
-    [0.29, 1.02],
-    [0.17, 1.1],
-    [0.26, 1.3],
-    [0.16, 1.52],
-    [0.05, 1.6],
-    [0.06, 1.68],
-    [0, 1.72],
-  ],
-  q: [
-    [0.46, 0],
-    [0.46, 0.15],
-    [0.32, 0.28],
-    [0.19, 0.7],
-    [0.16, 1.2],
-    [0.31, 1.28],
-    [0.19, 1.36],
-    [0.31, 1.72],
-    [0.2, 1.74],
-    [0.1, 1.82],
-    [0.08, 1.9],
-    [0, 1.94],
-  ],
-  k: [
-    [0.46, 0],
-    [0.46, 0.15],
-    [0.33, 0.28],
-    [0.2, 0.75],
-    [0.17, 1.3],
-    [0.33, 1.38],
-    [0.2, 1.47],
-    [0.3, 1.86],
-    [0.12, 1.94],
-    [0, 1.96],
-  ],
-};
+/** The table, the board on it and the chair beside it, which light up together because they all start a game. */
+export function createChess(shared: Materials) {
+  // Its own copies, because the outline marks everything that shares a material with it.
+  const wood = shared.acacia.clone();
+  const metal = shared.blackMetal.clone();
+  const plastic = shared.blackPlastic.clone();
+  const surface = new THREE.MeshStandardMaterial({ map: createChessboardTexture(), roughness: 0.6 });
 
-export function createChess(materials: Materials) {
+  const table = new THREE.Group();
+  table.position.set(CHESS_TABLE.x, 0, CHESS_TABLE.z);
+  table.rotation.y = CHESS_TABLE.yaw;
+  const board = createChessBoard(shared);
+  board.group.position.y = CHESS_TABLE.height + SURFACE + 0.0005;
+  // White sits on the open side of the table and black has his back to the wall.
+  board.group.rotation.y = Math.PI / 2;
+  const boardBase = createBoardBase(plastic, surface);
+  table.add(mergeStatic(createTable(wood, metal)), mergeStatic(boardBase), board.group);
+
+  const chair = createWoodenChair(wood, metal);
+  chair.position.set(CHESS_CHAIR.x, 0, CHESS_CHAIR.z);
+  chair.rotation.y = -Math.PI / 2;
+
+  const invisible = new THREE.MeshBasicMaterial({ visible: false });
+  const tableArea = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.88, 0.68), invisible);
+  tableArea.position.y = 0.44;
+  table.add(tableArea);
+  const chairArea = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.92, 0.5), invisible);
+  chairArea.position.y = 0.46;
+  chair.add(chairArea);
+
   const group = new THREE.Group();
-  group.position.set(CHESS_TABLE.x, 0, CHESS_TABLE.z);
-  group.rotation.y = -0.06;
-  group.add(createTable(materials), createBoard(materials));
-  return mergeStatic(group);
+  group.add(table, chair);
+
+  return {
+    group,
+    board,
+    touchAreas: [tableArea, chairArea],
+    outline: createOutline(group, [wood, metal, plastic, surface]),
+    /** 0 = waiting to be sat on, 1 = pulled in to the table. */
+    setChair(pulledIn: number) {
+      chair.position.x = CHESS_CHAIR.x + CHESS_CHAIR.pullsIn * pulledIn;
+    },
+  };
 }
 
 /** Folding table: acacia top on two crossed pairs of black legs. */
-function createTable({ acacia, blackMetal }: Materials) {
+function createTable(wood: THREE.Material, metal: THREE.Material) {
   const table = new THREE.Group();
   const top = CHESS_TABLE.height;
-  table.add(mesh(roundedBox(0.8, 0.026, 0.68, 0.012, 3), acacia, { position: [0, top - 0.013, 0] }));
+  table.add(mesh(roundedBox(0.8, 0.026, 0.68, 0.012, 3), wood, { position: [0, top - 0.013, 0] }));
   [-0.27, 0.27].forEach((z) => {
     const inner = z * 0.9;
     table.add(
-      mesh(bar([-0.33, 0.012, z], [0.29, top - 0.035, z], 0.011), blackMetal),
-      mesh(bar([0.33, 0.012, inner], [-0.29, top - 0.035, inner], 0.011), blackMetal)
+      mesh(bar([-0.33, 0.012, z], [0.29, top - 0.035, z], 0.011), metal),
+      mesh(bar([0.33, 0.012, inner], [-0.29, top - 0.035, inner], 0.011), metal)
     );
   });
   table.add(
-    mesh(bar([-0.26, 0.09, -0.27], [-0.26, 0.09, 0.27], 0.008), blackMetal),
-    mesh(bar([0.26, 0.09, -0.24], [0.26, 0.09, 0.24], 0.008), blackMetal),
-    mesh(bar([0.29, top - 0.035, -0.27], [0.29, top - 0.035, 0.27], 0.009), blackMetal),
-    mesh(bar([-0.29, top - 0.035, -0.24], [-0.29, top - 0.035, 0.24], 0.009), blackMetal)
+    mesh(bar([-0.26, 0.09, -0.27], [-0.26, 0.09, 0.27], 0.008), metal),
+    mesh(bar([0.26, 0.09, -0.24], [0.26, 0.09, 0.24], 0.008), metal),
+    mesh(bar([0.29, top - 0.035, -0.27], [0.29, top - 0.035, 0.27], 0.009), metal),
+    mesh(bar([-0.29, top - 0.035, -0.24], [-0.29, top - 0.035, 0.24], 0.009), metal)
   );
   return table;
 }
 
-function createBoard(materials: Materials) {
-  const board = new THREE.Group();
-  board.position.y = CHESS_TABLE.height;
-  const surface = new THREE.MeshStandardMaterial({ map: createChessboardTexture(), roughness: 0.6 });
-  board.add(
-    mesh(roundedBox(BOARD_SIZE + 0.05, 0.022, BOARD_SIZE + 0.01, 0.009, 3), materials.blackPlastic, {
-      position: [0, 0.011, 0],
+function createBoardBase(plastic: THREE.Material, surface: THREE.Material) {
+  const base = new THREE.Group();
+  base.add(
+    mesh(roundedBox(BOARD_SIZE + 0.05, 0.022, BOARD_SIZE + 0.01, 0.009, 3), plastic, {
+      position: [0, CHESS_TABLE.height + 0.011, 0],
     }),
     mesh(new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE), surface, {
-      position: [0, 0.0225, 0],
-      rotation: [-Math.PI / 2, 0, 0],
+      position: [0, CHESS_TABLE.height + SURFACE, 0],
+      rotation: [-Math.PI / 2, 0, Math.PI / 2],
       castShadow: false,
     })
   );
-  parsePosition(POSITION).forEach((piece) => board.add(createPiece(piece, materials)));
-  return board;
+  return base;
 }
 
-function createPiece({ type, colour, file, rank }: Piece, { lightWood, ebony }: Materials) {
-  const material = colour === 'white' ? lightWood : ebony;
-  const piece = new THREE.Group();
-  piece.position.set((file - 3.5) * SQUARE, 0.023, (3.5 - rank) * SQUARE);
-  piece.scale.setScalar(SQUARE * 0.92);
-
-  const profile = PROFILES[type].map(([radius, height]) => new THREE.Vector2(radius, height));
-  piece.add(mesh(new THREE.LatheGeometry(profile, 20), material));
-
-  if (type === 'n') piece.add(createHorseHead(material, colour === 'white' ? 1 : -1));
-  if (type === 'k') {
-    piece.add(
-      mesh(roundedBox(0.1, 0.36, 0.09, 0.03), material, { position: [0, 2.1, 0] }),
-      mesh(roundedBox(0.28, 0.1, 0.09, 0.03), material, { position: [0, 2.14, 0] })
+/** Matches the table: a wooden seat and back on thin black legs. Faces -z, and is as high as the computer chair. */
+function createWoodenChair(wood: THREE.Material, metal: THREE.Material) {
+  const parts = new THREE.Group();
+  const seat = 0.4525;
+  parts.add(
+    mesh(roundedBox(0.42, 0.024, 0.4, 0.012, 3), wood, { position: [0, seat - 0.012, 0] }),
+    mesh(roundedBox(0.4, 0.13, 0.018, 0.009, 3), wood, { position: [0, 0.82, 0.232], rotation: [0.1, 0, 0] }),
+    mesh(roundedBox(0.39, 0.05, 0.016, 0.008, 3), wood, { position: [0, 0.66, 0.217], rotation: [0.1, 0, 0] })
+  );
+  [-0.18, 0.18].forEach((x) => {
+    parts.add(
+      mesh(bar([x * 1.08, 0.012, -0.19], [x, seat - 0.03, -0.165], 0.011), metal),
+      mesh(bar([x * 1.08, 0.012, 0.215], [x, seat - 0.03, 0.18], 0.011), metal),
+      mesh(bar([x, seat - 0.03, 0.18], [x, 0.875, 0.226], 0.011), metal),
+      mesh(bar([x, seat - 0.03, -0.165], [x, seat - 0.03, 0.18], 0.009), metal),
+      mesh(bar([x * 1.05, 0.16, -0.18], [x * 1.05, 0.16, 0.2], 0.007), metal)
     );
-  }
-  if (type === 'r') {
-    for (let i = 0; i < 5; i++) {
-      const angle = (i / 5) * Math.PI * 2;
-      piece.add(
-        mesh(cylinder(0.075, 0.075, 0.14, 8), material, {
-          position: [Math.cos(angle) * 0.27, 1.37, Math.sin(angle) * 0.27],
-        })
-      );
-    }
-  }
-  return piece;
-}
-
-function createHorseHead(material: THREE.Material, facing: 1 | -1) {
-  const outline = new THREE.Shape();
-  outline.moveTo(-0.24, 0);
-  outline.bezierCurveTo(-0.34, 0.5, -0.26, 0.9, 0.02, 1.08);
-  outline.lineTo(0.08, 1.22);
-  outline.lineTo(0.14, 1.04);
-  outline.bezierCurveTo(0.3, 0.98, 0.42, 0.8, 0.5, 0.66);
-  outline.bezierCurveTo(0.5, 0.52, 0.38, 0.48, 0.28, 0.56);
-  outline.bezierCurveTo(0.14, 0.6, 0.1, 0.54, 0.12, 0.44);
-  outline.bezierCurveTo(0.24, 0.3, 0.26, 0.14, 0.24, 0);
-  const geometry = new THREE.ExtrudeGeometry(outline, {
-    depth: 0.14,
-    bevelEnabled: true,
-    bevelSize: 0.05,
-    bevelThickness: 0.07,
-    bevelSegments: 3,
-    curveSegments: 8,
   });
-  geometry.translate(0, 0, -0.07);
-  // Knights look across the board at their opponent.
-  return mesh(geometry, material, { position: [0, 0.4, 0], rotation: [0, (facing * Math.PI) / 2, 0] });
+  parts.add(
+    mesh(bar([-0.18, seat - 0.03, -0.165], [0.18, seat - 0.03, -0.165], 0.009), metal),
+    mesh(bar([-0.18, seat - 0.03, 0.18], [0.18, seat - 0.03, 0.18], 0.009), metal)
+  );
+  const chair = new THREE.Group();
+  chair.add(mergeStatic(parts));
+  return chair;
 }
