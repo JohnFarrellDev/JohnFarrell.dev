@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,8 +6,8 @@ const scene = {
   setTheme: vi.fn(),
   moveCamera: vi.fn(),
   resetCamera: vi.fn(),
-  petCat: vi.fn(),
-  highlightCat: vi.fn(),
+  activate: vi.fn(),
+  highlight: vi.fn(),
   prepare: vi.fn(),
   resize: vi.fn(),
   start: vi.fn(),
@@ -79,13 +79,28 @@ describe('Diorama', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('should let Trixie be stroked without a mouse', async () => {
+  it('should change theme each time the light is clicked in the room', async () => {
     await renderDiorama();
-    (await screen.findByRole('button', { name: 'Stroke Trixie' })).focus();
+    await screen.findByRole('group', { name: 'Camera' });
+    const { onThemeToggled } = createDiorama.mock.calls[0][1];
+
+    act(onThemeToggled);
+    expect(screen.getByRole('switch')).toBeChecked();
+    act(onThemeToggled);
+    expect(screen.getByRole('switch')).not.toBeChecked();
+    expect(scene.setTheme.mock.calls).toEqual([['dark'], ['light']]);
+  });
+
+  it.each([
+    ['Stroke Trixie', 'trixie'],
+    ['Spin the chair', 'chair'],
+  ])('should offer "%s" without a mouse', async (name, target) => {
+    await renderDiorama();
+    (await screen.findByRole('button', { name })).focus();
     await userEvent.keyboard('{Enter}');
 
-    expect(scene.highlightCat).toHaveBeenLastCalledWith(true);
-    expect(scene.petCat).toHaveBeenCalledTimes(1);
+    expect(scene.highlight).toHaveBeenLastCalledWith(target);
+    expect(scene.activate.mock.calls).toEqual([[target]]);
   });
 
   it('should still change theme when 3D graphics are unavailable', async () => {

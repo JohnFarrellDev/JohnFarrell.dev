@@ -11,6 +11,7 @@ import { createDesk } from './desk';
 import { FIELD_OF_VIEW, START, TARGET, frameRoom } from './framing';
 import { createHearts } from './hearts';
 import { ROOM } from './layout';
+import { createLightSwitch } from './lightSwitch';
 import { createLighting } from './lighting';
 import { createMaterials } from './materials';
 import { clamp, damp, lerp, shortestTurn, smoothstep } from './math';
@@ -18,8 +19,9 @@ import type { createOutline } from './outline';
 import { createOutside } from './outside';
 import { createPerson } from './person';
 import { createPurr } from './purr';
-import { PRESS_TIME, REMOTE_DURATION, SKY_DURATION, sampleRemote } from './remoteTimeline';
+import { SKY_DURATION } from './remoteTimeline';
 import { createRoom } from './room';
+import { createRoutine } from './routine';
 import { createScreen } from './screen';
 import { createWheelLatch, wheelZoomFactor } from './wheelZoom';
 
@@ -28,6 +30,8 @@ interface DioramaOptions {
   reducedMotion: boolean;
   /** Called at the moment the remote is pressed, so that the page can change along with the room. */
   onThemeShown: (theme: HeroTheme) => void;
+  /** Called when something that controls the light is clicked. The page answers with `setTheme`. */
+  onThemeToggled: () => void;
 }
 
 interface Interactive {
@@ -37,16 +41,16 @@ interface Interactive {
 }
 
 export type CameraMove = 'left' | 'right' | 'up' | 'down' | 'in' | 'out';
+/** What the page's own buttons can reach, for anybody not using a pointer. */
+export type Target = 'trixie' | 'chair';
 export type Diorama = ReturnType<typeof createDiorama>;
 
-/** How long Trixie purrs for after each stroke, in seconds. */
-const PURR_LENGTH = 4.5;
-/** A press that moves further than this (in pixels) is turning the camera rather than stroking the cat. */
+/** A press that moves further than this (in pixels) is turning the camera rather than clicking on something. */
 const CLICK_TOLERANCE = 6;
 const ROOM_BOUNDS = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(ROOM.width, ROOM.height, ROOM.depth));
 
 export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
-  const { reducedMotion, onThemeShown } = options;
+  const { reducedMotion, onThemeShown, onThemeToggled } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -68,6 +72,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const cat = createCat();
   const person = createPerson(materials);
   const outside = createOutside();
+  const lightSwitch = createLightSwitch();
   const lighting = createLighting(scene);
   cat.group.position.copy(catTree.bed);
   const hearts = createHearts();
@@ -75,6 +80,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   hearts.group.position.copy(catTree.bed);
   catTree.group.add(cat.group, hearts.group);
   scene.add(room.group, desk.group, catTree.group, createChess(materials), person.group, outside.group);
+  room.backWall.add(lightSwitch.group);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
   const controls = new OrbitControls(camera, canvas);
@@ -95,12 +101,9 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
 
   let wantedTheme = options.theme;
   let shownTheme = options.theme;
-  let remoteTime: number | null = null;
-  let remoteWasPressed = false;
   let sky = options.theme === 'dark' ? 1 : 0;
   let lampBrightness = sky;
   let time = 0;
-  let purrRemaining = 0;
   let affection = 0;
   let isDisposed = false;
   let previousFrame = 0;
@@ -118,27 +121,31 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     cat.disturb(time);
   }
 
-  function petCat() {
-    purrRemaining = PURR_LENGTH;
-    purr.play();
-    cat.disturb(time + PURR_LENGTH);
-  }
-
-  function stopPurring() {
-    purrRemaining = 0;
-    purr.fadeOut();
-  }
-
-  function updateAffection(delta: number) {
-    if (purrRemaining > 0) {
-      purrRemaining -= delta;
-      if (purrRemaining <= 0) stopPurring();
-    }
-    affection = damp(affection, purrRemaining > 0 ? 1 : 0, reducedMotion ? 1000 : 5, delta);
-  }
+  const routine = createRoutine({
+    reducedMotion,
+    onRemotePressed: showTheme,
+    onStrokeStart: purr.play,
+    onStrokeEnd: purr.fadeOut,
+  });
 
   /** Everything in the room that responds to being clicked. */
-  const interactives: Interactive[] = [{ touchArea: cat.touchArea, outline: cat.outline, activate: petCat }];
+  const trixie: Interactive = {
+    ...pick(cat),
+    activate() {
+      purr.prepare();
+      routine.strokeTrixie();
+      // She looks up as soon as she is called, which also shows that the click did something.
+      cat.disturb(time);
+    },
+  };
+  const chair: Interactive = { ...pick(person.chair), activate: routine.spinChair };
+  const [wallSwitch, lamp, remoteControl]: Interactive[] = [lightSwitch, room.lamp, person.remote].map((control) => ({
+    ...pick(control),
+    activate: onThemeToggled,
+  }));
+  const targets: Record<Target, Interactive> = { trixie, chair };
+  // The chair does not spin with reduced motion, so it should not look as though it would.
+  const interactives = [trixie, wallSwitch, lamp, remoteControl, ...(reducedMotion ? [] : [chair])];
   const raycaster = new THREE.Raycaster();
   const pressedAt = new THREE.Vector2();
 
@@ -150,7 +157,9 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
 
   function findInteractive(event: MouseEvent) {
     aimAt(event);
-    const [nearest] = raycaster.intersectObjects(interactives.map(({ touchArea }) => touchArea));
+    // The light switch disappears along with its wall.
+    const reachable = room.backWall.visible ? interactives : interactives.filter((it) => it !== wallSwitch);
+    const [nearest] = raycaster.intersectObjects(reachable.map(({ touchArea }) => touchArea));
     return interactives.find(({ touchArea }) => touchArea === nearest?.object);
   }
 
@@ -219,26 +228,6 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     cameraGoal = goal;
   }
 
-  function updateRemote(delta: number) {
-    if (reducedMotion) {
-      showTheme();
-      return sampleRemote(0);
-    }
-    if (remoteTime === null) {
-      if (wantedTheme === shownTheme) return sampleRemote(0);
-      remoteTime = 0;
-      remoteWasPressed = false;
-    }
-    remoteTime += delta;
-    if (!remoteWasPressed && remoteTime >= PRESS_TIME) {
-      remoteWasPressed = true;
-      showTheme();
-    }
-    const pose = sampleRemote(remoteTime);
-    if (remoteTime >= REMOTE_DURATION) remoteTime = null;
-    return pose;
-  }
-
   function updateLight(delta: number) {
     const isDark = shownTheme === 'dark';
     const step = reducedMotion ? 1 : delta / SKY_DURATION;
@@ -249,7 +238,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const sunset = Math.sin(darkness * Math.PI) ** 2;
     lighting.update(darkness, sunset, lampBrightness);
     outside.update(time, darkness, sunset);
-    room.setLamp(lampBrightness);
+    room.lamp.setBrightness(lampBrightness);
     // Real screens look brighter in a dark room.
     desk.display.color.setScalar(lerp(0.88, 1, darkness));
   }
@@ -290,14 +279,14 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const idleDelta = reducedMotion ? 0 : delta;
     time += idleDelta;
 
-    const pose = updateRemote(delta);
-    const isAtKeyboard = pose.reach < 0.05 && pose.raise === 0;
+    lightSwitch.setOn(wantedTheme === 'dark');
+    const { remote, body, isAtKeyboard } = routine.update(delta, wantedTheme !== shownTheme);
     const typing = screen.update(time, idleDelta, isAtKeyboard);
     if (typing.pressed) person.pressKey();
-    person.update(time, reducedMotion ? 1 : delta, !typing.isPausing, pose);
-    updateAffection(delta);
+    person.update(time, reducedMotion ? 1 : delta, isAtKeyboard && !typing.isPausing, remote, body);
+    affection = damp(affection, routine.isStroking() ? 1 : 0, reducedMotion ? 1000 : 5, delta);
     cat.update(time, idleDelta, affection);
-    hearts.update(idleDelta, purrRemaining > 0, camera);
+    hearts.update(idleDelta, routine.isStroking(), camera);
     catTree.update(time);
     updateLight(delta);
     updateCamera(delta);
@@ -344,7 +333,6 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     .add(new THREE.Vector3().setFromSphericalCoords(homeDistance, START.polar, START.azimuth));
   resize();
   controls.update();
-  person.update(0, 1, true, sampleRemote(0));
 
   return {
     /** Asks John to change the light. The room catches up once the remote has been pressed. */
@@ -365,10 +353,12 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     resetCamera() {
       cameraGoal = new THREE.Spherical(homeDistance, START.polar, START.azimuth);
     },
-    petCat,
-    /** The same outline as hovering, for when Trixie's button has keyboard focus. */
-    highlightCat(isHighlighted: boolean) {
-      highlight(isHighlighted ? interactives[0] : undefined);
+    activate(target: Target) {
+      targets[target].activate();
+    },
+    /** The same outline as hovering, for when one of the page's buttons has keyboard focus. */
+    highlight(target: Target | null) {
+      highlight(target ? targets[target] : undefined);
     },
     /** Draws the first frame, resolving once there is something to look at. */
     async prepare() {
@@ -379,12 +369,13 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     start() {
       if (isRunning) return;
       isRunning = true;
+      if (routine.isStroking()) purr.play();
       previousFrame = performance.now();
       frameRequest = requestAnimationFrame(onFrame);
     },
     stop() {
       isRunning = false;
-      stopPurring();
+      purr.fadeOut();
       cancelAnimationFrame(frameRequest);
     },
     dispose() {
@@ -407,6 +398,10 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       renderer.dispose();
     },
   };
+}
+
+function pick({ touchArea, outline }: Pick<Interactive, 'touchArea' | 'outline'>) {
+  return { touchArea, outline };
 }
 
 function disposeMaterial(material: THREE.Material) {

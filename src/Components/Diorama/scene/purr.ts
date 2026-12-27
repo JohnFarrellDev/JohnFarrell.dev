@@ -39,7 +39,7 @@ export function createPurrSamples(sampleRate: number) {
   return samples.map((sample) => sample / peak);
 }
 
-/** Browsers only allow sound after a click, so nothing is created until the first time Trixie is stroked. */
+/** Browsers only allow sound after a click, so nothing is created until the first time Trixie is clicked. */
 export function createPurr() {
   let context: AudioContext | null = null;
   let volume: GainNode | null = null;
@@ -65,15 +65,18 @@ export function createPurr() {
   }
 
   return {
-    play() {
+    /** Gets the sound ready. Call this from the click itself, as John takes a while to reach her. */
+    prepare() {
       try {
         if (!context) start();
         void context?.resume();
-        fadeTo(VOLUME, 0.4);
       } catch (error) {
         // A silent cat is still a happy cat.
         console.warn('The purr could not be played', error);
       }
+    },
+    play() {
+      fadeTo(VOLUME, 0.4);
     },
     fadeOut() {
       fadeTo(0, 0.9);
