@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mesh } from './geometry';
 import { WINDOW } from './layout';
 import { createRandom } from './math';
-import { createNeighbourTexture } from './textures';
+import { createTree } from './tree';
 
 const vertexShader = /* glsl */ `
   varying vec2 vPosition;
@@ -14,7 +14,6 @@ const vertexShader = /* glsl */ `
 `;
 
 const fragmentShader = /* glsl */ `
-  uniform sampler2D uNeighbour;
   uniform float uNight;
   uniform float uSunset;
   uniform vec3 uTint;
@@ -44,13 +43,6 @@ const fragmentShader = /* glsl */ `
     float hedge = -0.12 + sin(vPosition.x * 9.0) * 0.025 + sin(vPosition.x * 23.0) * 0.02 + sin(vPosition.x * 51.0) * 0.01;
     colour = mix(vec3(0.1, 0.2, 0.08) * uTint, colour, smoothstep(hedge - 0.01, hedge + 0.01, vPosition.y));
 
-    // The brick house opposite.
-    vec2 uv = (vPosition - vec2(-1.75, -1.3)) / 2.7;
-    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-      vec4 house = texture2D(uNeighbour, uv);
-      colour = mix(colour, house.rgb * uTint, house.a);
-    }
-
     gl_FragColor = vec4(colour, 1.0);
     #include <colorspace_fragment>
   }
@@ -77,7 +69,6 @@ export function createOutside() {
   opening.renderOrder = -3;
 
   const uniforms = {
-    uNeighbour: { value: createNeighbourTexture() },
     uNight: { value: 0 },
     uSunset: { value: 0 },
     uTint: { value: new THREE.Color(1, 1, 1) },
@@ -97,8 +88,15 @@ export function createOutside() {
   );
   view.renderOrder = -2;
 
+  const { tree, update: updateTree } = createTree({
+    stencilWrite: true,
+    stencilRef: 1,
+    stencilFunc: THREE.EqualStencilFunc,
+  });
+  tree.position.set(0.12, 0, -0.95);
+
   const stars = createStars();
-  group.add(opening, view, stars);
+  group.add(opening, view, tree, stars);
 
   const day = new THREE.Color(1, 0.98, 0.94);
   const night = new THREE.Color(0.07, 0.085, 0.16);
@@ -106,7 +104,8 @@ export function createOutside() {
 
   return {
     group,
-    update(darkness: number, sunset: number) {
+    update(time: number, darkness: number, sunset: number) {
+      updateTree(time, darkness);
       uniforms.uNight.value = darkness;
       uniforms.uSunset.value = sunset;
       uniforms.uTint.value

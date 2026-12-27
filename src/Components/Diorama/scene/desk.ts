@@ -196,7 +196,8 @@ function createTower({ blackPlastic, blackMetal, whitePaint }: Materials) {
   return tower;
 }
 
-function createDrawers({ whitePaint, chrome, blueMetal, redPlastic, greyPlastic }: Materials) {
+function createDrawers(materials: Materials) {
+  const { whitePaint, chrome, blueMetal, redPlastic } = materials;
   const drawers = new THREE.Group();
   drawers.position.set(1.9, 0, 0.34);
   drawers.add(mesh(roundedBox(0.44, 0.66, 0.54, 0.01), whitePaint, { position: [0, 0.34, 0] }));
@@ -207,15 +208,46 @@ function createDrawers({ whitePaint, chrome, blueMetal, redPlastic, greyPlastic 
     )
   );
 
-  // Printer, notepads and water bottle.
+  // Notepads and water bottle.
   drawers.add(
-    mesh(roundedBox(0.4, 0.11, 0.3, 0.02, 3), whitePaint, { position: [0, 0.728, -0.09] }),
-    mesh(roundedBox(0.34, 0.02, 0.24, 0.008), greyPlastic, { position: [0, 0.785, -0.09] }),
-    mesh(roundedBox(0.2, 0.018, 0.14, 0.004), redPlastic, { position: [0.06, 0.68, 0.17], rotation: [0, 0.2, 0] }),
-    mesh(roundedBox(0.19, 0.014, 0.13, 0.004), blueMetal, { position: [0.05, 0.696, 0.17], rotation: [0, -0.05, 0] }),
+    createPrinter(materials),
+    mesh(roundedBox(0.2, 0.018, 0.14, 0.004), redPlastic, { position: [0.09, 0.68, 0.19], rotation: [0, 0.2, 0] }),
+    mesh(roundedBox(0.19, 0.014, 0.13, 0.004), blueMetal, { position: [0.09, 0.696, 0.19], rotation: [0, -0.05, 0] }),
     mesh(cylinder(0.034, 0.034, 0.17), blueMetal, { position: [-0.15, 0.755, 0.17] }),
     mesh(cylinder(0.02, 0.032, 0.025), blueMetal, { position: [-0.15, 0.852, 0.17] }),
     mesh(cylinder(0.021, 0.021, 0.035), chrome, { position: [-0.15, 0.88, 0.17] })
   );
   return drawers;
+}
+
+function createPrinter({ whitePaint, blackPlastic, greyPlastic }: Materials) {
+  const printer = new THREE.Group();
+  printer.position.set(0.04, 0.67, -0.1);
+  const paper = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
+  const casing = new THREE.MeshStandardMaterial({ color: '#d9dce0', roughness: 0.5 });
+  const display = new THREE.MeshBasicMaterial({ color: '#6fd3ff' });
+  const ready = new THREE.MeshBasicMaterial({ color: '#3dff7c' });
+  const glowing = { castShadow: false, receiveShadow: false };
+
+  printer.add(
+    mesh(roundedBox(0.3, 0.1, 0.22, 0.016, 3), casing, { position: [0, 0.052, 0] }),
+    // Scanner lid, with the dark seam where it opens.
+    mesh(roundedBox(0.292, 0.008, 0.212, 0.003), blackPlastic, { position: [0, 0.105, 0] }),
+    mesh(roundedBox(0.298, 0.02, 0.218, 0.009, 3), whitePaint, { position: [0, 0.118, 0] }),
+    // Paper waiting to go in at the back.
+    mesh(roundedBox(0.19, 0.11, 0.008, 0.004), greyPlastic, { position: [0, 0.155, -0.118], rotation: [-0.3, 0, 0] }),
+    mesh(roundedBox(0.16, 0.135, 0.005, 0.001), paper, { position: [0, 0.17, -0.114], rotation: [-0.3, 0, 0] }),
+    // A finished page in the tray at the front.
+    mesh(roundedBox(0.2, 0.034, 0.012, 0.004), blackPlastic, { position: [-0.03, 0.038, 0.107] }),
+    mesh(roundedBox(0.18, 0.006, 0.075, 0.003), greyPlastic, {
+      position: [-0.03, 0.022, 0.142],
+      rotation: [0.06, 0, 0],
+    }),
+    mesh(roundedBox(0.15, 0.004, 0.085, 0.001), paper, { position: [-0.03, 0.03, 0.145], rotation: [0.08, 0.03, 0] }),
+    // Control panel.
+    mesh(roundedBox(0.056, 0.05, 0.012, 0.004), blackPlastic, { position: [0.112, 0.068, 0.107] }),
+    mesh(new THREE.PlaneGeometry(0.036, 0.02), display, { position: [0.112, 0.077, 0.1137], ...glowing }),
+    mesh(new THREE.SphereGeometry(0.0035, 8, 6), ready, { position: [0.112, 0.054, 0.113], ...glowing })
+  );
+  return printer;
 }

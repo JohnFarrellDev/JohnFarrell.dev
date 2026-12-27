@@ -6,18 +6,20 @@ import { cn } from '@/Utilities/cn';
 import { getHeroTheme, selectHeroTheme, showHeroTheme, subscribeToHeroTheme } from '@/Utilities/heroTheme';
 
 import { CameraControls } from './CameraControls';
+import { DioramaSkeleton } from './DioramaSkeleton';
 import { ThemeToggle } from './ThemeToggle';
 import type { Diorama as Scene } from './scene/createDiorama';
 
 const DESCRIPTION =
   'A 3D model of my home office. I am typing at my desk beneath the window, with code and a web page on the monitor. ' +
-  'My black cat Trixie is curled up on top of her cat tree, and a chess game is set up on the table behind me.';
+  'My black cat Trixie is curled up on top of her cat tree and purrs when she is stroked, and a chess game is set up on the table behind me.';
 
 export function Diorama({ className }: { className?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene>(null);
-  const [isReady, setIsReady] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const isReady = status === 'ready';
   const theme = useSyncExternalStore(subscribeToHeroTheme, getHeroTheme, () => 'light' as const);
 
   useEffect(() => {
@@ -35,13 +37,16 @@ export function Diorama({ className }: { className?: string }) {
         onThemeShown: (shown) => showHeroTheme(shown),
       });
       scene.current = created;
+      await created.prepare();
+      if (isCancelled || !container.current) return;
       stopObserving = observe(container.current, created);
-      setIsReady(true);
+      setStatus('ready');
     }
 
     load().catch((error) => {
       // Without WebGL the hero is still a complete page, just without the room.
       console.warn('The 3D room could not be displayed', error);
+      if (!isCancelled) setStatus('unavailable');
     });
 
     return () => {
@@ -67,11 +72,36 @@ export function Diorama({ className }: { className?: string }) {
         role="img"
         aria-label={DESCRIPTION}
         className={cn(
-          'h-full w-full cursor-grab transition-opacity duration-1000 active:cursor-grabbing',
+          'h-full w-full cursor-grab transition-opacity duration-200 active:cursor-grabbing',
           isReady ? 'opacity-100' : 'opacity-0'
         )}
       />
+      {status !== 'unavailable' && <DioramaSkeleton isRevealing={isReady} />}
+      {/* Clicking Trixie in the scene does the same. This gives keyboards and screen readers a way to reach her. */}
+      {isReady && (
+        <button
+          type="button"
+          onClick={() => scene.current?.petCat()}
+          onFocus={() => scene.current?.highlightCat(true)}
+          onBlur={() => scene.current?.highlightCat(false)}
+          className="night:bg-night night:text-white sr-only z-1 rounded-full bg-white text-gray-900 focus:not-sr-only focus:absolute focus:right-6 focus:bottom-20 focus:px-[16px] focus:py-[10px]"
+        >
+          Stroke Trixie
+        </button>
+      )}
       <div className="absolute inset-x-0 bottom-4 z-1 flex flex-wrap items-center justify-center gap-3 px-(--page-padding) md:right-6 md:left-auto md:justify-end">
+        {status === 'loading' && (
+          <p
+            role="status"
+            className="night:border-white/20 night:bg-white/10 night:text-white mb-0 flex h-[44px] items-center gap-[10px] rounded-full border border-black/10 bg-white/70 px-[18px] text-gray-900 shadow-sm"
+          >
+            <span
+              aria-hidden
+              className="size-[16px] rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+            />
+            Setting up the room…
+          </p>
+        )}
         {isReady && (
           <CameraControls
             onMove={(move) => scene.current?.moveCamera(move)}
