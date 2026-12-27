@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { BodyPose } from './bodyTimeline';
+import { AIM_YAW, type BodyPose, FACING_LAMP } from './bodyTimeline';
 import { createChair } from './chair';
 import type { BoardHand } from './chessBoard';
 import { type Foot, type Side, findBody } from './footsteps';
@@ -26,10 +26,14 @@ const HEAD_SCALE = 1.14;
 
 const REMOTE_ON_DESK = new THREE.Vector3(REMOTE.x - CHAIR.x, REMOTE.y, REMOTE.z - CHAIR.z);
 const REACH_WRIST = REMOTE_ON_DESK.clone().add(new THREE.Vector3(-0.03, 0.045, 0.075));
-const AIM_WRIST = new THREE.Vector3(0.47, 1.27, -0.04);
 /** Trixie's back, relative to the chair. Off to one side so that his arm passes beside her head. */
 const TRIXIE_BACK = new THREE.Vector3(TRIXIE.x - 0.05 - CHAIR.x, TRIXIE.y + 0.2, TRIXIE.z - CHAIR.z);
-const LAMP_TARGET = new THREE.Vector3(LAMP.x - CHAIR.x, LAMP.y, LAMP.z - CHAIR.z);
+/** The way to the lamp from his shoulder, once he has turned to face it. */
+const TO_LAMP = new THREE.Vector3(LAMP.x - CHAIR.x, LAMP.y - SEATED_HIP - SHOULDER[1], LAMP.z - CHAIR.z)
+  .applyAxisAngle(new THREE.Vector3(0, 1, 0), -AIM_YAW)
+  .normalize();
+/** How far his upper arm hangs below that, which bends his elbow. */
+const ELBOW_BEND = 0.75;
 
 export function createPerson(materials: Materials) {
   const group = new THREE.Group();
@@ -72,10 +76,11 @@ export function createPerson(materials: Materials) {
   const wrist = new THREE.Vector3();
   const handRotation = new THREE.Quaternion();
   const aimRotation = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().lookAt(AIM_WRIST, LAMP_TARGET, new THREE.Vector3(0, 1, 0))
+    new THREE.Matrix4().lookAt(new THREE.Vector3(), TO_LAMP, new THREE.Vector3(0, 1, 0))
   );
   // Roll the palm inwards so the thumb ends up on top of the remote.
   aimRotation.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 2.1));
+  const aimWrist = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
   let typing = 1;
   let glance = 0;
@@ -148,9 +153,16 @@ export function createPerson(materials: Materials) {
     restingHand.setFromEuler(euler.set(lower - Math.PI / 2 - drag, 0, side * -1.2));
   }
 
+  /** Points his forearm straight at the lamp, so that his hand and the remote carry on in a line from it. */
+  function aimAtLamp() {
+    placeShoulder(1);
+    const drop = aimWrist.copy(right.pole).addScaledVector(TO_LAMP, -right.pole.dot(TO_LAMP)).normalize();
+    drop.multiplyScalar(UPPER_ARM * Math.sin(ELBOW_BEND)).add(shoulder);
+    return drop.addScaledVector(TO_LAMP, UPPER_ARM * Math.cos(ELBOW_BEND) + FOREARM);
+  }
+
   /** Moves a hand from the desk to wherever it belongs while he is doing something else. */
-  function moveHandAway(side: Side, pose: BodyPose, time: number) {
-    const { away, stand, armsUp, stroke } = pose;
+  function moveHandAway(side: Side, { stand, armsUp, stroke }: BodyPose, away: number, time: number) {
     if (away === 0) return;
 
     hangArm(side);
@@ -253,7 +265,7 @@ export function createPerson(materials: Materials) {
     ) {
       typing = damp(typing, isTyping ? 1 : 0.15, 6, delta);
       const { reach, raise, press, holding } = pose;
-      const { away, stand, stroke, armsUp, atBoard } = bodyPose;
+      const { yaw, away, stand, stroke, armsUp, atBoard } = bodyPose;
       placeBody(bodyPose, delta);
       pondering = damp(pondering, chess.isThinking ? 1 : 0, 7, delta);
       const reaching = chess.hand.amount * atBoard;
@@ -298,11 +310,16 @@ export function createPerson(materials: Materials) {
         armsUp * 0.25 - stroke * 0.12 - atBoard * 0.34 + leanToBoard * 0.5,
         away
       );
-      head.group.rotation.y = damp(head.group.rotation.y, lerp(headYaw, -1.1, lookingAtLamp), 9, delta);
+      head.group.rotation.y = damp(
+        head.group.rotation.y,
+        lerp(headYaw, shortestTurn(yaw + torso.rotation.y, FACING_LAMP), lookingAtLamp),
+        9,
+        delta
+      );
       // Held over his shoulders when he is up, rather than towards the monitor.
       head.group.position.z = lerp(-0.035, -0.012, stand);
       head.group.rotation.z = gait.sway * 0.015;
-      head.group.rotation.x = damp(head.group.rotation.x, lerp(headPitch, 0.42, lookingAtLamp), 9, delta);
+      head.group.rotation.x = damp(head.group.rotation.x, lerp(headPitch, 0.1, lookingAtLamp), 9, delta);
 
       if (time > nextBlink) nextBlink = time + 2.5 + random() * 3;
       head.setBlink(smoothstep(0.14, 0.07, nextBlink - time) * 1);
@@ -310,7 +327,7 @@ export function createPerson(materials: Materials) {
       // Left hand stays on the keyboard while the right one uses the remote.
       wrist.set(-0.145 + Math.sin(time * 0.9) * 0.012, 0.805 + Math.sin(time * 9) * 0.0025 * typing, -0.405);
       handRotation.setFromEuler(new THREE.Euler(0.05, -0.16, 0.04));
-      moveHandAway(-1, bodyPose, time);
+      moveHandAway(-1, bodyPose, away, time);
       moveHandAtBoard(-1, bodyPose, chess.hand);
       left.update(delta, chess.hand.side === -1 ? chess.hand.grip * 0.55 : 0);
       placeArm(left, -1);
@@ -319,10 +336,11 @@ export function createPerson(materials: Materials) {
       wrist.set(0.095 + Math.sin(time * 0.7 + 2) * 0.018, 0.805 + Math.sin(time * 8 + 1) * 0.0025 * typing, -0.405);
       wrist.lerp(REACH_WRIST, reach);
       wrist.y += Math.sin(Math.min(1, reach) * Math.PI) * 0.04;
-      wrist.lerp(AIM_WRIST, raise);
+      wrist.lerp(aimAtLamp(), raise);
       handRotation.setFromEuler(new THREE.Euler(lerp(0.05, -0.12, reach), lerp(0.16, -0.3, reach), -0.04));
       handRotation.slerp(aimRotation, raise);
-      moveHandAway(1, bodyPose, time);
+      // This hand stays with the remote.
+      moveHandAway(1, bodyPose, away * (1 - reach), time);
       moveHandAtBoard(1, bodyPose, chess.hand);
       right.update(delta, holding ? 1 : chess.hand.side === 1 ? chess.hand.grip * 0.55 : 0, press);
       placeArm(right, 1);
@@ -330,8 +348,8 @@ export function createPerson(materials: Materials) {
       remote.setPressed(press);
       if (holding) {
         right.hand.updateWorldMatrix(true, false);
-        remote.group.position.set(-0.004, -0.028, -0.085).applyMatrix4(right.hand.matrix);
-        remote.group.quaternion.copy(right.hand.quaternion).multiply(FACE_AWAY_FROM_PALM);
+        remote.group.position.set(-0.004, -0.028, -0.085).applyMatrix4(right.hand.matrix).applyMatrix4(body.matrix);
+        remote.group.quaternion.copy(body.quaternion).multiply(right.hand.quaternion).multiply(FACE_AWAY_FROM_PALM);
         // Picked up and put down flat, so ease between lying on the desk and sitting in the hand.
         const settled = smoothstep(0, 0.12, raise);
         remote.group.position.lerp(REMOTE_ON_DESK, 1 - settled);
@@ -683,6 +701,8 @@ function createArm({ hoodie, ribbing, skin }: Cloth, side: 1 | -1) {
   return {
     group,
     hand,
+    /** Which way the elbow points. */
+    pole,
     pressFinger(index: number) {
       fingers[index].press = 1;
     },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  AIM_YAW,
   AT_DESK,
   type BodyPose,
   LEAVE_CHESS,
@@ -9,6 +10,7 @@ import {
   WALK_BACK,
   WALK_THERE,
   WALK_TO_CHESS,
+  sampleAim,
   sampleLeaveChess,
   sampleSpin,
   sampleWalkBack,
@@ -18,6 +20,7 @@ import {
 import { type Foot, findBody } from './footsteps';
 import { BESIDE_TRIXIE, CHAIR, CHESS_CHAIR, CHESS_TABLE } from './layout';
 import { getHipReach } from './legs';
+import { PRESS_TIME, REMOTE_DURATION, sampleRemote } from './remoteTimeline';
 
 const { feet: _feet, ...SITTING } = AT_DESK;
 const FULL_TURN = Math.PI * 2;
@@ -57,6 +60,18 @@ describe('walking to Trixie', () => {
         if (stand < 0.9) expect(Math.cos(yaw - chairYaw)).toBeGreaterThan(0.95);
       }
     });
+  });
+});
+
+describe('sampleAim', () => {
+  it('should have him turned to the lamp when the remote is pressed, and back for when it is put down', () => {
+    expectSamePose(sampleAim(0), AT_DESK);
+    expectSamePose(sampleAim(REMOTE_DURATION), AT_DESK);
+    expect(sampleAim(PRESS_TIME)).toMatchObject({ yaw: AIM_YAW, chairYaw: AIM_YAW, away: 1 });
+    for (let time = 0; time < REMOTE_DURATION; time += 0.02) {
+      // The remote is only on or near the desk while he is facing it.
+      if (sampleRemote(time).raise < 0.1) expect(Math.abs(sampleAim(time).yaw)).toBeLessThan(0.1);
+    }
   });
 });
 

@@ -1,8 +1,8 @@
 import { type Feet, planWalk, restFeet } from './footsteps';
-import { BESIDE_TRIXIE, CHAIR, CHESS_CHAIR, TRIXIE } from './layout';
+import { BESIDE_TRIXIE, CHAIR, CHESS_CHAIR, LAMP, TRIXIE } from './layout';
 import { glide, lerp, smoothstep } from './math';
 
-/** How John is holding himself, apart from using the remote. */
+/** How John is holding himself, apart from the hand that uses the remote. */
 export interface Posture {
   /** How far he is from the chair, in metres. */
   x: number;
@@ -202,6 +202,23 @@ export function sampleWalkToChess(time: number): BodyPose {
 export function sampleLeaveChess(time: number): BodyPose {
   const posture = leaveChess(time);
   return { ...posture, feet: time < 0.55 || time > 3.55 ? restFeet(posture) : stepsFromChess(time) };
+}
+
+export const FACING_LAMP = Math.atan2(CHAIR.x - LAMP.x, CHAIR.z - LAMP.z);
+/** Not all the way round, as his right arm points a little to the right of the way he is facing. */
+export const AIM_YAW = FACING_LAMP + 0.5;
+
+/** Swivels round to the lamp with the remote, waits for it to be pressed and swivels back. */
+export function sampleAim(time: number): BodyPose {
+  const yaw = AIM_YAW * (smoothstep(0.85, 1.75, time) - smoothstep(2.35, 3.25, time));
+  const posture: Posture = {
+    ...SITTING,
+    yaw,
+    chairYaw: yaw,
+    away: smoothstep(0.7, 1.1, time) - smoothstep(3.1, 3.6, time),
+    feetUp: Math.sin((yaw / AIM_YAW) * Math.PI) * 0.4,
+  };
+  return { ...posture, feet: restFeet(posture) };
 }
 
 const WIND_UP = 0.5;
