@@ -1,28 +1,45 @@
 import * as THREE from 'three';
 
+import type { Feet, Foot, Side } from './footsteps';
 import { cylinder, loft, mergeStatic, mesh, roundedBox } from './geometry';
 import type { Materials } from './materials';
-import { lerp, smoothstep } from './math';
+import { lerp } from './math';
 import type { Cloth } from './person';
 
 const THIGH = 0.44;
 const SHIN = 0.42;
 const ANKLE_HEIGHT = 0.09;
-/** How far each step carries him, in metres. */
-export const STEP_LENGTH = 0.43;
+/** From the ankle to the parts of the foot that it rolls over. */
+const TOES = 0.13;
+const HEEL = 0.06;
+/** Where the legs meet the hips, below the middle of them, when he is standing. */
+const HIP_JOINT = 0.035;
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export interface LegsPose {
-  /** Height of the hips above the floor. */
-  hipHeight: number;
+  /** Relative to his body rather than to the room. */
+  feet: Feet;
+  hips: THREE.Object3D;
   /** 0 = sitting, 1 = standing. */
   stand: number;
-  /** 0 = feet still, 1 = walking. */
-  striding: number;
-  /** Steps taken so far, in pairs. */
-  strides: number;
   /** 0 = feet on the floor, 1 = feet lifted clear of it. */
   feetUp: number;
+}
+
+/** Rolling onto the toes or the heel raises the ankle. */
+function getAnkleHeight({ pitch, lift }: Foot) {
+  return ANKLE_HEIGHT + lift + Math.sin(Math.abs(pitch)) * (pitch < 0 ? TOES : HEEL);
+}
+
+/** The highest his hips can be with both feet still reaching the floor, which is why they fall and rise as he walks. */
+export function getHipReach({ left, right }: Feet) {
+  const reach = (THIGH + SHIN) * 0.985;
+  return Math.min(
+    ...[left, right].map((foot) => {
+      const distance = Math.min(Math.abs(foot.z - 0.03), reach * 0.8);
+      return Math.sqrt(reach ** 2 - distance ** 2) + getAnkleHeight(foot) + HIP_JOINT;
+    })
+  );
 }
 
 export function createLegs(cloth: Cloth, materials: Materials) {
@@ -46,30 +63,21 @@ export function createLegs(cloth: Cloth, materials: Materials) {
 
   return {
     group,
-    update({ hipHeight, stand, striding, strides, feetUp }: LegsPose) {
-      pelvis.position.y = hipHeight;
+    update({ feet, hips, stand, feetUp }: LegsPose) {
+      pelvis.position.copy(hips.position);
+      pelvis.quaternion.copy(hips.quaternion);
       legs.forEach(({ side, place }) => {
-        const progress = (strides + (side === 1 ? 0.5 : 0)) % 1;
-        // The first half of a stride is spent on the floor, passing beneath him. The second swings forward again.
-        const swing = Math.max(0, progress * 2 - 1);
-        const ahead = progress < 0.5 ? 0.5 - progress * 2 : smoothstep(0, 1, swing) - 0.5;
-        const lift = Math.sin(swing * Math.PI) * striding * stand;
-
-        // The left foot rests a little further forward when he is sitting.
-        const seatedZ = (side === -1 ? -0.42 : -0.33) + feetUp * 0.12;
-        hip.set(side * lerp(0.095, 0.08, stand), hipHeight - stand * 0.035, lerp(0.08, 0.035, stand));
-        ankle.set(
-          side * lerp(0.125, 0.092, stand),
-          ANKLE_HEIGHT + lift * 0.075 + feetUp * 0.07,
-          lerp(seatedZ, 0.03 - ahead * STEP_LENGTH * striding, stand)
-        );
-        place(hip, ankle, lift * (swing - 0.65) * 0.9 - feetUp * 0.25);
+        const foot = side === -1 ? feet.left : feet.right;
+        hip.set(side * lerp(0.095, 0.08, stand), stand * -HIP_JOINT, lerp(0.08, 0.035, stand));
+        hip.applyQuaternion(hips.quaternion).add(hips.position);
+        ankle.set(foot.x, getAnkleHeight(foot) + feetUp * 0.07, foot.z);
+        place(hip, ankle, foot.yaw, foot.pitch - feetUp * 0.25);
       });
     },
   };
 }
 
-function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials, side: 1 | -1) {
+function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials, side: Side) {
   const group = new THREE.Group();
   const thigh = mesh(
     loft(
@@ -109,6 +117,7 @@ function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials
     mesh(roundedBox(0.098, 0.014, 0.27, 0.007), blackPlastic, { position: [outward / 2, -0.082, -0.06] })
   );
   const foot = mergeStatic(parts);
+  foot.rotation.order = 'YXZ';
   group.add(thigh, shin, foot);
 
   const direction = new THREE.Vector3();
@@ -118,20 +127,21 @@ function createLeg({ jeans, slippers, skin }: Cloth, { blackPlastic }: Materials
   return {
     group,
     /** Two bone inverse kinematics, with the knee always bending forwards (and upwards when sitting). */
-    place(hip: THREE.Vector3, ankle: THREE.Vector3, pitch: number) {
+    place(hip: THREE.Vector3, ankle: THREE.Vector3, yaw: number, pitch: number) {
       direction.copy(ankle).sub(hip);
       const distance = Math.min(direction.length(), (THIGH + SHIN) * 0.999);
       direction.normalize();
       const along = (THIGH ** 2 - SHIN ** 2 + distance ** 2) / (2 * distance);
       const out = Math.sqrt(Math.max(0, THIGH ** 2 - along ** 2));
-      forward.set(side * 0.06, 0.35, -1);
+      // The knee points somewhere between the way his body faces and the way his foot does.
+      forward.set(side * 0.06 - Math.sin(yaw * 0.6), 0.35, -Math.cos(yaw * 0.6));
       forward.addScaledVector(direction, -forward.dot(direction)).normalize();
       knee.copy(hip).addScaledVector(direction, along).addScaledVector(forward, out);
 
       thigh.position.copy(hip);
       thigh.quaternion.setFromUnitVectors(DOWN, forward.copy(knee).sub(hip).normalize());
       foot.position.copy(hip).addScaledVector(direction, distance);
-      foot.rotation.x = pitch;
+      foot.rotation.set(pitch, yaw, 0);
       shin.position.copy(knee);
       shin.quaternion.setFromUnitVectors(DOWN, forward.copy(foot.position).sub(knee).normalize());
     },

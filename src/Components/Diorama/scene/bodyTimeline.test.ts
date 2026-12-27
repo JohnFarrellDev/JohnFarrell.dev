@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AT_DESK,
   type BodyPose,
+  type Posture,
   SPIN_DURATION,
   WALK_BACK,
   WALK_THERE,
@@ -12,14 +13,20 @@ import {
 } from './bodyTimeline';
 import { BESIDE_TRIXIE, CHAIR } from './layout';
 
+const { feet: _feet, ...SITTING } = AT_DESK;
 const FULL_TURN = Math.PI * 2;
 
 /** The same pose with its angles between 0 and one full turn, as facing the desk again is back where he started. */
 function expectSamePose(actual: BodyPose, expected: BodyPose) {
-  (Object.keys(expected) as (keyof BodyPose)[]).forEach((key) => {
+  (Object.keys(SITTING) as (keyof Posture)[]).forEach((key) => {
     const difference = actual[key] - expected[key];
     const turns = key === 'yaw' || key === 'chairYaw' ? Math.round(difference / FULL_TURN) * FULL_TURN : 0;
     expect(difference - turns, key).toBeCloseTo(0);
+  });
+  (['left', 'right'] as const).forEach((side) => {
+    expect(actual.feet[side].x).toBeCloseTo(expected.feet[side].x);
+    expect(actual.feet[side].z).toBeCloseTo(expected.feet[side].z);
+    expect(Math.cos(actual.feet[side].yaw - expected.feet[side].yaw)).toBeCloseTo(1);
   });
 }
 
@@ -42,6 +49,43 @@ describe('walking to Trixie', () => {
       for (let time = 0; time <= duration; time += 0.02) {
         const { stand, yaw, chairYaw } = sample(time);
         if (stand < 0.9) expect(Math.cos(yaw - chairYaw)).toBeGreaterThan(0.95);
+      }
+    });
+  });
+});
+
+describe('footsteps', () => {
+  const walks = [
+    { name: 'there', sample: sampleWalkThere, from: 0.8, to: WALK_THERE },
+    { name: 'back', sample: sampleWalkBack, from: 0, to: 3.45 },
+  ];
+
+  it.each(walks)('should never slide a foot that is on the floor on the way $name', ({ sample, from, to }) => {
+    for (let time = from; time < to - 0.01; time += 0.01) {
+      const [now, next] = [sample(time).feet, sample(time + 0.01).feet];
+      (['left', 'right'] as const).forEach((side) => {
+        if (now[side].swing > 0 || next[side].swing > 0) return;
+        expect(Math.hypot(next[side].x - now[side].x, next[side].z - now[side].z)).toBeLessThan(0.002);
+      });
+    }
+  });
+
+  it.each(walks)('should always have a foot on the floor within reach on the way $name', ({ sample, from, to }) => {
+    for (let time = from; time <= to; time += 0.01) {
+      const { x, z, stand, feet } = sample(time);
+      const down = [feet.left, feet.right].filter((foot) => foot.swing === 0);
+      expect(down.length).toBeGreaterThan(0);
+      if (stand === 1) down.forEach((foot) => expect(Math.hypot(foot.x - x, foot.z - z)).toBeLessThan(0.45));
+    }
+  });
+
+  it('should move his feet smoothly from one part of the walk to the next', () => {
+    walks.forEach(({ sample }) => {
+      for (let time = 0; time < WALK_BACK; time += 0.01) {
+        const [now, next] = [sample(time).feet, sample(time + 0.01).feet];
+        (['left', 'right'] as const).forEach((side) => {
+          expect(Math.hypot(next[side].x - now[side].x, next[side].z - now[side].z)).toBeLessThan(0.05);
+        });
       }
     });
   });

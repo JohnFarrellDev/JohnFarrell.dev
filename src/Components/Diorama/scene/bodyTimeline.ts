@@ -1,8 +1,9 @@
+import { type Feet, planWalk, restFeet } from './footsteps';
 import { BESIDE_TRIXIE, CHAIR, TRIXIE } from './layout';
-import { lerp, smoothstep } from './math';
+import { glide, lerp, smoothstep } from './math';
 
-/** Everything about how John is holding himself, apart from using the remote. */
-export interface BodyPose {
+/** How John is holding himself, apart from using the remote. */
+export interface Posture {
   /** How far he is from the chair, in metres. */
   x: number;
   z: number;
@@ -23,7 +24,11 @@ export interface BodyPose {
   feetUp: number;
 }
 
-export const AT_DESK: BodyPose = {
+export interface BodyPose extends Posture {
+  feet: Feet;
+}
+
+const SITTING: Posture = {
   x: 0,
   z: 0,
   yaw: 0,
@@ -35,6 +40,7 @@ export const AT_DESK: BodyPose = {
   armsUp: 0,
   feetUp: 0,
 };
+export const AT_DESK: BodyPose = { ...SITTING, feet: restFeet(SITTING) };
 
 const FULL_TURN = Math.PI * 2;
 const QUARTER_TURN = Math.PI / 2;
@@ -44,45 +50,78 @@ const OUT_OF_CHAIR = 0.4;
 const DESTINATION = { x: BESIDE_TRIXIE.x - CHAIR.x, z: BESIDE_TRIXIE.z - CHAIR.z };
 const FACING_TRIXIE = Math.atan2(BESIDE_TRIXIE.x - TRIXIE.x, BESIDE_TRIXIE.z - TRIXIE.z);
 
-export const WALK_THERE = 3.4;
-export const WALK_BACK = 3.9;
+export const WALK_THERE = 3.7;
+export const WALK_BACK = 4.2;
 export const SPIN_DURATION = 3.6;
 
 /** Swivels to the right, gets up, walks over and reaches out. His hand lands on Trixie at `WALK_THERE`. */
-export function sampleWalkThere(time: number): BodyPose {
+function walkThere(time: number): Posture {
   const swivel = -QUARTER_TURN * smoothstep(0.25, 0.8, time);
-  const stand = smoothstep(0.7, 1.35, time);
-  const walked = smoothstep(1.2, 3, time);
+  const stand = smoothstep(0.8, 1.45, time);
+  const walked = glide(1.15, 3.25, time);
   return {
-    ...AT_DESK,
+    ...SITTING,
     x: lerp(OUT_OF_CHAIR * stand, DESTINATION.x, walked),
-    z: DESTINATION.z * walked,
-    yaw: lerp(swivel, FACING_TRIXIE, smoothstep(2.4, 3.1, time)),
+    // Curves round towards her rather than taking a straight line.
+    z: DESTINATION.z * smoothstep(0.2, 1, walked),
+    yaw: lerp(swivel, FACING_TRIXIE, smoothstep(1.9, 3.3, time)),
     chairYaw: swivel,
     away: smoothstep(0, 0.35, time),
     stand,
-    stroke: smoothstep(2.8, WALK_THERE, time),
+    stroke: smoothstep(3.05, WALK_THERE, time),
   };
 }
 
 /** Walks back facing the chair, turns round in front of it, sits down and swivels back to the desk. */
-export function sampleWalkBack(time: number): BodyPose {
-  const stand = 1 - smoothstep(2.5, 3.1, time);
-  const walked = 1 - smoothstep(0.4, 2.2, time);
-  const swivel = QUARTER_TURN * smoothstep(3, 3.6, time);
+function walkBack(time: number): Posture {
+  const stand = 1 - smoothstep(2.85, 3.45, time);
+  const walked = 1 - glide(0.35, 2.55, time);
+  const swivel = QUARTER_TURN * smoothstep(3.45, 4, time);
   return {
-    ...AT_DESK,
+    ...SITTING,
     x: lerp(OUT_OF_CHAIR * stand, DESTINATION.x, walked),
-    z: DESTINATION.z * walked,
+    z: DESTINATION.z * smoothstep(0, 0.9, walked),
     yaw:
-      lerp(FACING_TRIXIE, QUARTER_TURN, smoothstep(0.15, 0.85, time)) +
-      QUARTER_TURN * 2 * smoothstep(1.9, 2.6, time) +
+      lerp(FACING_TRIXIE, QUARTER_TURN, smoothstep(0.05, 1.15, time)) +
+      QUARTER_TURN * 2 * smoothstep(1.95, 2.95, time) +
       swivel,
     chairYaw: swivel - QUARTER_TURN,
-    away: 1 - smoothstep(3.5, WALK_BACK, time),
+    away: 1 - smoothstep(3.85, WALK_BACK, time),
     stand,
-    stroke: 1 - smoothstep(0, 0.4, time),
+    stroke: 1 - smoothstep(0, 0.45, time),
   };
+}
+
+/** While he is sitting his feet go wherever the chair turns. In between these they take steps instead. */
+const LEAVES_CHAIR = 0.8;
+const BACK_IN_CHAIR = 3.45;
+const stepsThere = planWalk({
+  sample: walkThere,
+  from: walkThere(LEAVES_CHAIR),
+  to: walkThere(WALK_THERE),
+  start: 1.15,
+  end: 3.35,
+  steps: 6,
+  firstFoot: -1,
+});
+const stepsBack = planWalk({
+  sample: walkBack,
+  from: walkBack(0),
+  to: walkBack(BACK_IN_CHAIR),
+  start: 0.1,
+  end: 3.05,
+  steps: 7,
+  firstFoot: -1,
+});
+
+export function sampleWalkThere(time: number): BodyPose {
+  const posture = walkThere(time);
+  return { ...posture, feet: time < LEAVES_CHAIR ? restFeet(posture) : stepsThere(time) };
+}
+
+export function sampleWalkBack(time: number): BodyPose {
+  const posture = walkBack(time);
+  return { ...posture, feet: time > BACK_IN_CHAIR ? restFeet(posture) : stepsBack(time) };
 }
 
 const WIND_UP = 0.5;
@@ -95,8 +134,8 @@ export function sampleSpin(time: number): BodyPose {
   // Gets up to speed almost at once and spends the rest of the time slowing down.
   const spin = 1 - (1 - spun ** 1.3) ** 3;
   const yaw = -WIND_UP * smoothstep(0.65, SPIN_START, time) + (FULL_TURN + WIND_UP) * spin;
-  return {
-    ...AT_DESK,
+  const posture: Posture = {
+    ...SITTING,
     yaw,
     chairYaw: yaw,
     away: smoothstep(0, 0.3, time) - smoothstep(SPIN_DURATION - 0.35, SPIN_DURATION, time),
@@ -104,4 +143,5 @@ export function sampleSpin(time: number): BodyPose {
     armsUp: smoothstep(0.35, 0.75, time) - smoothstep(1.9, 2.8, time),
     feetUp: smoothstep(0.6, 0.95, time) - smoothstep(2.6, 3.2, time),
   };
+  return { ...posture, feet: restFeet(posture) };
 }
