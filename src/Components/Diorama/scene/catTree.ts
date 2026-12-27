@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { type Vec3, cylinder, deform, mergeStatic, mesh, roundedBox, tube } from './geometry';
-import { CAT_TREE } from './layout';
+import { CAT_TREE, TRIXIE } from './layout';
 import type { Materials } from './materials';
 
 export function createCatTree(materials: Materials) {
@@ -90,7 +90,7 @@ export function createCatTree(materials: Materials) {
   return {
     group,
     /** Where the cat should be placed, relative to the tree. */
-    bed: new THREE.Vector3(0.12, bed + 0.012, 0.03),
+    bed: new THREE.Vector3(TRIXIE.x - CAT_TREE.x, TRIXIE.y, TRIXIE.z - CAT_TREE.z),
     update(time: number) {
       ball.rotation.set(Math.sin(time * 1.3) * 0.045, 0, Math.sin(time * 1.7 + 1) * 0.06);
     },

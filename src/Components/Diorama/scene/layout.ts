@@ -23,4 +23,12 @@ export const CHESS_TABLE = { x: 1.25, z: 2.24, height: 0.7 } as const;
 
 export const CAT_TREE = { x: 3.02, z: 0.46, bedHeight: 1.42 } as const;
 
+/** The middle of Trixie's bed, at the top of the cat tree. */
+export const TRIXIE = { x: CAT_TREE.x + 0.12, y: CAT_TREE.bedHeight + 0.012, z: CAT_TREE.z + 0.03 } as const;
+
+/** Where John stands to stroke her: close enough to reach, and to one side so that she can still be seen. */
+export const BESIDE_TRIXIE = { x: TRIXIE.x - 0.38, z: TRIXIE.z + 0.41 } as const;
+
+export const LIGHT_SWITCH = { x: 2.24, y: 1.22 } as const;
+
 export const LAMP = { x: ROOM.width / 2, y: 1.98, z: ROOM.depth / 2 } as const;

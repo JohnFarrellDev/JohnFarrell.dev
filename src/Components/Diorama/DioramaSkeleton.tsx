@@ -114,11 +114,7 @@ const PIECES: { name: string; shapes: Shape[] }[] = [
   },
   {
     name: 'lamp',
-    shapes: [
-      ...post(LAMP.x, LAMP.z / 2 + 0.12, [height - 0.07, height], 0.09, LAMP.z + 0.24),
-      ...post(LAMP.x, LAMP.z, [LAMP.y + 0.09, height - 0.07], 0.012),
-      ...post(LAMP.x, LAMP.z, [LAMP.y - 0.09, LAMP.y + 0.09], 0.32),
-    ],
+    shapes: post(LAMP.x, LAMP.z, [LAMP.y - 0.09, LAMP.y + 0.09], 0.32),
   },
 ];
 
