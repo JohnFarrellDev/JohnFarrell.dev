@@ -51,7 +51,7 @@ export function Links({ isOpen, onLinkClick }: LinkProps) {
       className={cn(
         'justify-end gap-2 min-[300px]:gap-8 md:flex md:items-center',
         isOpen
-          ? 'fixed inset-0 top-14 z-10 flex flex-col items-center justify-center gap-6 bg-white md:relative md:inset-auto md:top-auto md:gap-8'
+          ? 'fixed inset-0 top-14 z-10 flex flex-col items-center justify-center gap-6 bg-white night:bg-night md:relative md:inset-auto md:top-auto md:gap-8'
           : 'hidden'
       )}
       id="mobile-menu"
@@ -66,7 +66,7 @@ export function Links({ isOpen, onLinkClick }: LinkProps) {
             href={link.url}
             onClick={onLinkClick}
             role="menuitem"
-            className="hover:text-primary-600 flex items-center gap-2 text-xl font-bold tracking-wide text-gray-900 capitalize no-underline transition duration-300 md:text-base"
+            className="hover:text-primary-600 night:text-white night:hover:text-primary-400 flex items-center gap-2 text-xl font-bold tracking-wide text-gray-900 capitalize no-underline transition duration-300 md:text-base"
           >
             <span className="md:hidden">{link.icon}</span>
             <span>{link.text}</span>

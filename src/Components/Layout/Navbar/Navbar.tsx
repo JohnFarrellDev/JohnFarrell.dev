@@ -72,13 +72,16 @@ function Hamburger({ isOpen }: { isOpen: boolean }) {
     <>
       <span
         className={cn(
-          'mb-1 block h-0.5 w-6 bg-gray-600 transition-transform',
+          'mb-1 block h-0.5 w-6 bg-gray-600 night:bg-white transition-transform',
           isOpen ? 'translate-y-1.5 rotate-45' : ''
         )}
       />
-      <span className={cn('mb-1 block h-0.5 w-6 bg-gray-600', isOpen ? 'opacity-0' : '')} />
+      <span className={cn('mb-1 block h-0.5 w-6 bg-gray-600 night:bg-white', isOpen ? 'opacity-0' : '')} />
       <span
-        className={cn('block h-0.5 w-6 bg-gray-600 transition-transform', isOpen ? '-translate-y-1.5 -rotate-45' : '')}
+        className={cn(
+          'block h-0.5 w-6 bg-gray-600 night:bg-white transition-transform',
+          isOpen ? '-translate-y-1.5 -rotate-45' : ''
+        )}
       />
     </>
   );

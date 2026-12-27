@@ -2,6 +2,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The hero and its navbar have their own day and night, controlled by the light switch in the 3D room. */
+@custom-variant night (&:is([data-hero-theme='dark'] .hero-themed, [data-hero-theme='dark'] .hero-themed *));
+
 @layer base {
   *,
   ::after,
@@ -131,6 +134,7 @@
     --clr-gray-900: hsl(209, 61%, 16%);
 
     --article-yellow: hsl(28, 100%, 92%);
+    --clr-night: hsl(210, 58%, 9%);
 
     --clr-link: hsl(240, 100%, 47%);
     --clr-link-hover: hsl(240, 100%, 27%);
@@ -205,6 +209,7 @@
   --color-gray-50: var(--clr-gray-50);
 
   --color-article-yellow: var(--article-yellow);
+  --color-night: var(--clr-night);
   --color-link: var(--clr-link);
   --color-link-hover: var(--clr-link-hover);
   --color-background: hsl(var(--background));
@@ -241,6 +246,20 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+}
+
+/* While the sky changes, the page changes at the same pace. */
+[data-hero-shifting] .hero-themed,
+[data-hero-shifting] .hero-themed * {
+  transition-property: color, background-color, border-color, transform, opacity;
+  transition-duration: 3s, 3s, 3s, 0.3s, 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hero-shifting] .hero-themed,
+  [data-hero-shifting] .hero-themed * {
+    transition: none;
+  }
 }
 
 @media print {
