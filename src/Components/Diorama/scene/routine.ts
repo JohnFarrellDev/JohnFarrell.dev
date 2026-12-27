@@ -6,6 +6,7 @@ import {
   WALK_BACK,
   WALK_THERE,
   WALK_TO_CHESS,
+  sampleAim,
   sampleLeaveChess,
   sampleSpin,
   sampleWalkBack,
@@ -89,6 +90,7 @@ export function createRoutine({ reducedMotion, onRemotePressed, onStrokeStart, o
   }
 
   function getBody(): BodyPose {
+    if (activity === 'remote') return sampleAim(time);
     if (activity === 'walkingThere') return sampleWalkThere(time);
     if (activity === 'stroking' && !reducedMotion) return sampleWalkThere(WALK_THERE);
     if (activity === 'walkingBack') return sampleWalkBack(time);
