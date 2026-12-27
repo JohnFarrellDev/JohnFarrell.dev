@@ -124,20 +124,14 @@ function observe(container: HTMLElement, scene: Scene) {
     update();
   });
   const size = new ResizeObserver(() => scene.resize());
-  // Scrolling the page should not zoom the room, although pinching a trackpad (which sets ctrlKey) should.
-  const keepScrolling = (event: WheelEvent) => {
-    if (!event.ctrlKey) event.stopPropagation();
-  };
 
   visibility.observe(container);
   size.observe(container);
-  container.addEventListener('wheel', keepScrolling, { capture: true, passive: true });
   document.addEventListener('visibilitychange', update);
 
   return () => {
     visibility.disconnect();
     size.disconnect();
-    container.removeEventListener('wheel', keepScrolling, { capture: true });
     document.removeEventListener('visibilitychange', update);
   };
 }
