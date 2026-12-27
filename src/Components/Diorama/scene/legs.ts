@@ -47,11 +47,13 @@ export function createLegs(cloth: Cloth, materials: Materials) {
   const pelvis = mesh(
     loft(
       [
-        { at: [0, 0.02, 0.004], rx: 0.13, rz: 0.09 },
-        { at: [0, -0.06, 0.002], rx: 0.158, rz: 0.106 },
-        { at: [0, -0.12, -0.002], rx: 0.14, rz: 0.094 },
+        // Narrows towards the bottom so that it blends into the tops of the legs.
+        { at: [0, 0.02, 0.002], rx: 0.13, rz: 0.09 },
+        { at: [0, -0.045, 0], rx: 0.15, rz: 0.092 },
+        { at: [0, -0.1, -0.002], rx: 0.105, rz: 0.082 },
+        { at: [0, -0.165, -0.002], rx: 0.035, rz: 0.055 },
       ],
-      { squareness: 2.4, dome: 0.4 }
+      { dome: 0.4 }
     ),
     cloth.jeans
   );
