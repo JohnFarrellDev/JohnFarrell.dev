@@ -248,18 +248,39 @@
   --radius-sm: calc(var(--radius) - 4px);
 }
 
-/* While the sky changes, the page changes at the same pace. */
-/* A border in the colour of the hero, which only shows where something overlaps the 3D room. */
-.hero-halo {
-  --halo: var(--color-primary-100);
-  filter: drop-shadow(2px 0 var(--halo)) drop-shadow(-2px 0 var(--halo)) drop-shadow(0 2px var(--halo))
-    drop-shadow(0 -2px var(--halo));
+/*
+ * Keeps text readable when the 3D room is turned or zoomed underneath it, without showing when it is not. By day the room
+ * is blurred behind it, with soft edges, and by night the text has a border in the colour of the hero.
+ */
+.hero-legible {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -20px -48px;
+    background: --alpha(var(--color-primary-100) / 50%);
+    backdrop-filter: blur(10px);
+    mask:
+      linear-gradient(to right, transparent, #000 48px calc(100% - 48px), transparent),
+      linear-gradient(transparent, #000 24px calc(100% - 24px), transparent);
+    mask-composite: intersect;
+    transition: opacity 0.5s;
+  }
 
   @variant night {
-    --halo: var(--color-night);
+    filter: drop-shadow(2px 0 var(--color-night)) drop-shadow(-2px 0 var(--color-night))
+      drop-shadow(0 2px var(--color-night)) drop-shadow(0 -2px var(--color-night));
+
+    &::before {
+      opacity: 0;
+    }
   }
 }
 
+/* While the sky changes, the page changes at the same pace. */
 [data-hero-shifting] .hero-themed,
 [data-hero-shifting] .hero-themed * {
   transition-property: color, background-color, border-color, fill, filter, transform, opacity;
