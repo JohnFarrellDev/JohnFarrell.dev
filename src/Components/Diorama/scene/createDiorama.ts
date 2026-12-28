@@ -12,7 +12,6 @@ import { createDesk } from './desk';
 import { FIELD_OF_VIEW, START, TARGET, frameBoard, frameRoom } from './framing';
 import { createHearts } from './hearts';
 import { CHESS_TABLE, ROOM } from './layout';
-import { createLightSwitch } from './lightSwitch';
 import { createLighting } from './lighting';
 import { createMaterials } from './materials';
 import { clamp, damp, lerp, shortestTurn, smoothstep } from './math';
@@ -83,7 +82,6 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const chess = createChess(materials);
   const person = createPerson(materials);
   const outside = createOutside();
-  const lightSwitch = createLightSwitch();
   const lighting = createLighting(scene);
   cat.group.position.copy(catTree.bed);
   const hearts = createHearts();
@@ -91,7 +89,6 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   hearts.group.position.copy(catTree.bed);
   catTree.group.add(cat.group, hearts.group);
   scene.add(room.group, desk.group, catTree.group, chess.group, person.group, outside.group);
-  room.backWall.add(lightSwitch.group);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
   const controls = new OrbitControls(camera, canvas);
@@ -183,14 +180,14 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     },
   };
   const chair: Interactive = { ...pick(person.chair), activate: routine.spinChair };
-  const [wallSwitch, lamp, remoteControl]: Interactive[] = [lightSwitch, room.lamp, person.remote].map((control) => ({
+  const [lamp, remoteControl]: Interactive[] = [room.lamp, person.remote].map((control) => ({
     ...pick(control),
     activate: onThemeToggled,
   }));
   const chessTable: Interactive = { touchAreas: chess.touchAreas, outline: chess.outline, activate: startChess };
   const targets: Record<Target, Interactive> = { trixie, chair, chess: chessTable };
   // The chair does not spin with reduced motion, so it should not look as though it would.
-  const interactives = [trixie, wallSwitch, lamp, remoteControl, chessTable, ...(reducedMotion ? [] : [chair])];
+  const interactives = [trixie, lamp, remoteControl, chessTable, ...(reducedMotion ? [] : [chair])];
   const raycaster = new THREE.Raycaster();
   const pressedAt = new THREE.Vector2();
   /** Whether the pointer went down on one of the visitor's chess pieces, which it can then drag. */
@@ -206,9 +203,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
 
   function findInteractive(event: MouseEvent) {
     aimAt(event);
-    // The light switch disappears along with its wall.
-    const reachable = room.backWall.visible ? interactives : interactives.filter((it) => it !== wallSwitch);
-    const [nearest] = raycaster.intersectObjects(reachable.flatMap(({ touchAreas }) => touchAreas));
+    const [nearest] = raycaster.intersectObjects(interactives.flatMap(({ touchAreas }) => touchAreas));
     return interactives.find(({ touchAreas }) => touchAreas.includes(nearest?.object));
   }
 
@@ -428,7 +423,6 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const idleDelta = reducedMotion ? 0 : delta;
     time += idleDelta;
 
-    lightSwitch.setOn(wantedTheme === 'dark');
     const { remote, body, isAtKeyboard } = routine.update(delta, wantedTheme !== shownTheme);
     const typing = screen.update(time, idleDelta, isAtKeyboard);
     if (typing.pressed) person.pressKey();
