@@ -43,7 +43,7 @@ export function Diorama({ intro, links }: DioramaProps) {
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene>(null);
   /** Settles once whatever was being loaded before has been cleared away. */
-  const previous = useRef<Promise<void>>(Promise.resolve());
+  const previous = useRef<Promise<void>>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [chess, setChess] = useState<ChessStatus | null>(null);
   const [isUsingKeyboard, setIsUsingKeyboard] = useState(false);

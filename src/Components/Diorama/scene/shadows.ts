@@ -5,7 +5,7 @@ import { AT_REST, type BatchedMesh, RIG, type Rig, poseRig } from './batch';
 type ShadowLight = THREE.DirectionalLight | THREE.SpotLight;
 
 /** How many updates something has to hold still for before its shadow is kept rather than drawn every time. */
-const SETTLES_AFTER = 20;
+const SETTLES_AFTER = 40;
 
 const vertexShader = /* glsl */ `
   ${RIG.declarations}
@@ -210,6 +210,8 @@ export function createShadows(
     state.isEmpty = isAnythingMoving;
   }
 
+  let turn = 0;
+
   // The shaders expect all of them to exist, even while a light is still off.
   states.forEach(({ map }) => clearDepth(map));
   renderer.setRenderTarget(null);
@@ -222,11 +224,18 @@ export function createShadows(
       renderer.setRenderTarget(null);
       return compiling;
     },
-    /** Expects everything to be in its place already. */
+    /**
+     * Expects everything to be in its place already. The lights take turns, as shadows are too soft for anybody to notice
+     * that they move at half the frame rate.
+     */
     update() {
       findMoving();
-      // There is no need to work out the shadows of a light that is off.
-      states.filter(({ light }) => light.intensity > 0.01).forEach(drawShadow);
+      states.forEach((state, index) => {
+        const isItsTurn = turn === 0 || index % 2 === turn % 2;
+        // There is no need to work out the shadows of a light that is off.
+        if (isItsTurn && state.light.intensity > 0.01) drawShadow(state);
+      });
+      turn++;
       renderer.setRenderTarget(null);
     },
     dispose() {

@@ -55,6 +55,10 @@ export type Diorama = Awaited<ReturnType<typeof createDiorama>>;
 
 /** A press that moves further than this (in pixels) is turning the camera rather than clicking on something. */
 const CLICK_TOLERANCE = 6;
+/** How long the camera and light take to come to rest, in milliseconds. */
+const SETTLING_TIME = 3000;
+/** Everything a visitor can do that might change something about the room. */
+const INPUTS = ['pointermove', 'pointerdown', 'pointerup', 'click', 'keydown', 'wheel', 'focusin'];
 const ROOM_BOUNDS = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(ROOM.width, ROOM.height, ROOM.depth));
 /** The chess table with some room around it, and John on the far side. */
 const GAME_BOUNDS = new THREE.Box3(
@@ -169,7 +173,9 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
   let previousFrame = 0;
   let frameRequest = 0;
   let isRunning = false;
-  let refreshShadows = false;
+  /** With reduced motion there is nothing to draw until something happens, and for as long as it takes to settle. */
+  let drawUntil = 0;
+  let isAtDesk = true;
   let frames = 0;
   let slowFrames = 0;
 
@@ -206,6 +212,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
 
   function leaveChess() {
     if (!match.isPlaying()) return;
+    keepDrawing();
     controls.enabled = true;
     canvas.style.cursor = '';
     match.leave();
@@ -355,6 +362,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('click', onClick);
+  if (reducedMotion) INPUTS.forEach((input) => window.addEventListener(input, keepDrawing, { passive: true }));
 
   /** Where the camera is heading, or where it is if it is not being taken anywhere. */
   function getCameraGoal() {
@@ -468,6 +476,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
     time += idleDelta;
 
     const { remote, body, isAtKeyboard } = routine.update(delta, wantedTheme !== shownTheme);
+    isAtDesk = isAtKeyboard;
     const typing = screen.update(time, idleDelta, isAtKeyboard);
     if (typing.pressed) person.pressKey();
     hoverPiece();
@@ -485,26 +494,34 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
     updateCamera(delta);
 
     scene.updateMatrixWorld();
-    // Shadows are too soft for anybody to notice that they move at half the frame rate.
-    refreshShadows = !refreshShadows;
-    if (refreshShadows) shadows.update();
+    shadows.update();
     renderer.clear();
     renderer.render(scene, camera);
+  }
+
+  function keepDrawing() {
+    drawUntil = performance.now() + SETTLING_TIME;
+  }
+
+  function isAnythingHappening() {
+    return wantedTheme !== shownTheme || match.isPlaying() || !isAtDesk || routine.isStroking() || cameraGoal !== null;
   }
 
   function onFrame(now: number) {
     if (!isRunning) return;
     const elapsed = (now - previousFrame) / 1000;
     previousFrame = now;
+    frameRequest = requestAnimationFrame(onFrame);
+    if (reducedMotion && now > drawUntil && !isAnythingHappening()) return;
     watchFrameRate(elapsed);
     render(Math.min(elapsed, 0.1));
-    frameRequest = requestAnimationFrame(onFrame);
   }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     fitCanvas();
+    keepDrawing();
     const previousDistance = framing.distance;
     applyFraming();
     interactives.forEach(({ outline }) => outline.resize(width, height));
@@ -533,8 +550,10 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
     /** Asks John to change the light. The room catches up once the remote has been pressed. */
     setTheme(theme: HeroTheme) {
       wantedTheme = theme;
+      keepDrawing();
     },
     moveCamera(move: CameraMove) {
+      keepDrawing();
       if (move === 'in') return zoomCamera(0.78);
       if (move === 'out') return zoomCamera(1 / 0.78);
       const goal = getCameraGoal();
@@ -546,13 +565,16 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
       cameraGoal = goal;
     },
     resetCamera() {
+      keepDrawing();
       cameraGoal = new THREE.Spherical(framing.distance, framing.polar, framing.azimuth);
     },
     activate(target: Target) {
+      keepDrawing();
       targets[target].activate();
     },
     /** The same outline as hovering, for when one of the page's buttons has keyboard focus. */
     highlight(target: Target | null) {
+      keepDrawing();
       highlight(target ? targets[target] : undefined);
     },
     leaveChess,
@@ -571,6 +593,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
     start() {
       if (isRunning) return;
       isRunning = true;
+      keepDrawing();
       if (routine.isStroking()) purr.play();
       previousFrame = performance.now();
       frameRequest = requestAnimationFrame(onFrame);
@@ -592,6 +615,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('click', onClick);
+      INPUTS.forEach((input) => window.removeEventListener(input, keepDrawing));
       purr.dispose();
       controls.dispose();
       scene.add(samples);

@@ -178,6 +178,7 @@ export function createSamples() {
 export function batch(group: THREE.Object3D, moving: THREE.Object3D[] = []): BatchedMesh[] {
   group.updateWorldMatrix(true, true);
   const parts = [group, ...moving];
+  const indexOfPart = new Map(parts.map((part, index) => [part, index]));
   const toPart = parts.map((part) => part.matrixWorld.clone().invert());
   const rig = moving.length ? createRig(parts) : null;
 
@@ -186,8 +187,8 @@ export function batch(group: THREE.Object3D, moving: THREE.Object3D[] = []): Bat
   group.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh || !object.material.visible) return;
     let part: THREE.Object3D = object;
-    while (!parts.includes(part)) part = part.parent!;
-    const index = parts.indexOf(part);
+    while (!indexOfPart.has(part)) part = part.parent!;
+    const index = indexOfPart.get(part)!;
     const { material } = object;
     const look = getLook(material);
     const key = look === 'own' ? material.uuid : look;
