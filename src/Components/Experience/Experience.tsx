@@ -52,9 +52,9 @@ export function Experience() {
             </div>
           </article>
         </div>
-        <Link href="/about-me" className="mx-auto mt-6 block w-fit">
-          <Button className="w-48 rounded-lg uppercase">More Info About Me</Button>
-        </Link>
+        <Button asChild className="mx-auto mt-6 block w-48 rounded-lg text-center uppercase no-underline">
+          <Link href="/about-me">More Info About Me</Link>
+        </Button>
       </PageContentContainer>
     </PageWidthContainer>
   );

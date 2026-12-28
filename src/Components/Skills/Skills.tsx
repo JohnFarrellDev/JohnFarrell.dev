@@ -26,9 +26,9 @@ export function Skills() {
 
                 <p className="group-hover:text-primary-200 text-center text-balance duration-300">{description}</p>
                 {link && (
-                  <a href={link.url} className="mx-auto block w-fit overflow-hidden rounded-lg uppercase no-underline">
-                    <Button>{link.display}</Button>
-                  </a>
+                  <Button asChild className="mx-auto block w-fit rounded-lg no-underline shadow-none">
+                    <a href={link.url}>{link.display}</a>
+                  </Button>
                 )}
               </article>
             );
