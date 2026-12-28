@@ -10,6 +10,7 @@ import { createCatTree } from './catTree';
 import { createChess } from './chess';
 import { type ChessStatus, createChessMatch } from './chessMatch';
 import { createDesk } from './desk';
+import { speedUpShaders } from './fasterShaders';
 import { FIELD_OF_VIEW, START, TARGET, frameBoard, frameRoom } from './framing';
 import { createHearts } from './hearts';
 import { CHESS_TABLE, ROOM } from './layout';
@@ -62,6 +63,7 @@ const GAME_BOUNDS = new THREE.Box3(
 
 export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
   const { reducedMotion, onThemeShown, onThemeToggled, onChessChanged } = options;
+  speedUpShaders();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
   // The shadows are worked out by `createShadows`, but this is still what lets everything receive them.
   renderer.shadowMap.enabled = true;
