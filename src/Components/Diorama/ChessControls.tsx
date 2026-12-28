@@ -41,7 +41,7 @@ export function ChessControls({ status, isUsingKeyboard, onRestart, onLeave, onK
       className="pointer-events-none absolute inset-x-0 top-4 z-1 flex flex-col items-center gap-2 px-(--page-padding)"
     >
       <div className="night:border-white/20 night:bg-night/85 night:text-white pointer-events-auto flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 rounded-[22px] border border-black/10 bg-white/85 py-[4px] pr-[6px] pl-[18px] text-gray-900 shadow-sm backdrop-blur-sm">
-        <p role="status" className="mb-0 pr-2 max-sm:w-full max-sm:text-center">
+        <p role="status" className="night:text-white mb-0 pr-2 max-sm:w-full max-sm:text-center">
           {status.message}
         </p>
         <button
