@@ -72,6 +72,23 @@ export function createShadows(
 
   const plain = { back: createMaterial(THREE.BackSide, null), both: createMaterial(THREE.DoubleSide, null) };
 
+  /** Shares the geometry of the original, so nothing is sent to the graphics card twice. */
+  function shareGeometry(caster: Caster) {
+    const { geometry } = caster.source;
+    if (caster.geometry === geometry) return;
+    caster.geometry = geometry;
+    const { casters: ranges } = caster.source.userData as Partial<BatchedMesh['userData']>;
+    caster.copies.forEach((copy) => {
+      const shared = new THREE.BufferGeometry();
+      shared.setAttribute('position', geometry.getAttribute('position'));
+      if (geometry.hasAttribute('part')) shared.setAttribute('part', geometry.getAttribute('part'));
+      shared.setIndex(geometry.index);
+      const range = ranges?.[copy.userData.side as 'back' | 'both'];
+      if (range) shared.setDrawRange(range.start, range.count);
+      copy.geometry = shared;
+    });
+  }
+
   function addCaster(source: THREE.Mesh) {
     const { casters: ranges, rig = null } = source.userData as Partial<BatchedMesh['userData']>;
     const sides = (['back', 'both'] as const).filter((side) => !ranges || ranges[side].count > 0);
@@ -87,7 +104,7 @@ export function createShadows(
       return copy;
     });
     if (copies.length === 0) return;
-    casters.push({
+    const caster: Caster = {
       source,
       copies,
       geometry: null,
@@ -97,7 +114,9 @@ export function createShadows(
       isShown: true,
       isMoving: false,
       stillFor: 0,
-    });
+    };
+    shareGeometry(caster);
+    casters.push(caster);
   }
 
   scene.traverse((object) => {
@@ -121,23 +140,6 @@ export function createShadows(
       previous: new THREE.Matrix4(),
     };
   });
-
-  /** Shares the geometry of the original, so nothing is sent to the graphics card twice. */
-  function shareGeometry(caster: Caster) {
-    const { geometry } = caster.source;
-    if (caster.geometry === geometry) return;
-    caster.geometry = geometry;
-    const { casters: ranges } = caster.source.userData as Partial<BatchedMesh['userData']>;
-    caster.copies.forEach((copy) => {
-      const shared = new THREE.BufferGeometry();
-      shared.setAttribute('position', geometry.getAttribute('position'));
-      if (geometry.hasAttribute('part')) shared.setAttribute('part', geometry.getAttribute('part'));
-      shared.setIndex(geometry.index);
-      const range = ranges?.[copy.userData.side as 'back' | 'both'];
-      if (range) shared.setDrawRange(range.start, range.count);
-      copy.geometry = shared;
-    });
-  }
 
   function hasMoved(caster: Caster) {
     const { source, rig, previous, version } = caster;
@@ -213,7 +215,13 @@ export function createShadows(
   renderer.setRenderTarget(null);
 
   return {
-    stage,
+    /** Gets the shaders ready ahead of the first update. */
+    compile() {
+      renderer.setRenderTarget(states[0].map);
+      const compiling = renderer.compileAsync(stage, lights[0].shadow.camera);
+      renderer.setRenderTarget(null);
+      return compiling;
+    },
     /** Expects everything to be in its place already. */
     update() {
       findMoving();

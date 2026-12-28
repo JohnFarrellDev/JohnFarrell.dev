@@ -42,6 +42,8 @@ export function Diorama({ intro, links }: DioramaProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene>(null);
+  /** Settles once whatever was being loaded before has been cleared away. */
+  const previous = useRef<Promise<void>>(Promise.resolve());
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [chess, setChess] = useState<ChessStatus | null>(null);
   const [isUsingKeyboard, setIsUsingKeyboard] = useState(false);
@@ -56,16 +58,22 @@ export function Diorama({ intro, links }: DioramaProps) {
     async function load() {
       // Three.js is by far the largest thing on the page, so it waits until the text is already usable.
       const { createDiorama } = await import('./scene/createDiorama');
+      // Two rooms cannot be built on the same canvas at once.
+      await previous.current;
       if (isCancelled || !canvas.current || !stage.current) return;
 
-      const created = createDiorama(canvas.current, {
+      const created = await createDiorama(canvas.current, {
         stage: stage.current,
-        theme: getHeroTheme(),
+        getTheme: getHeroTheme,
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         onThemeShown: (shown) => showHeroTheme(shown),
         onThemeToggled: () => toggleTheme(scene.current),
         onChessChanged: setChess,
       });
+      if (isCancelled) {
+        created.dispose();
+        return;
+      }
       scene.current = created;
       await created.prepare();
       if (isCancelled || !container.current || !stage.current) return;
@@ -73,7 +81,7 @@ export function Diorama({ intro, links }: DioramaProps) {
       setStatus('ready');
     }
 
-    load().catch((error) => {
+    const loading = load().catch((error) => {
       // Without WebGL the hero is still a complete page, just without the room.
       console.warn('The 3D room could not be displayed', error);
       if (!isCancelled) setStatus('unavailable');
@@ -81,6 +89,7 @@ export function Diorama({ intro, links }: DioramaProps) {
 
     return () => {
       isCancelled = true;
+      previous.current = loading;
       stopObserving();
       scene.current?.dispose();
       scene.current = null;
