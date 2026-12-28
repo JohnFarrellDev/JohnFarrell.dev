@@ -37,7 +37,5 @@ export const TRIXIE = { x: CAT_TREE.x + 0.12, y: CAT_TREE.bedHeight + 0.012, z: 
 /** Where John stands to stroke her: close enough to reach, and to one side so that she can still be seen. */
 export const BESIDE_TRIXIE = { x: TRIXIE.x - 0.38, z: TRIXIE.z + 0.41 } as const;
 
-export const LIGHT_SWITCH = { x: 2.24, y: 1.22 } as const;
-
 /** A standing lamp near the front corner, between the drawers and the cat tree in the opening view. `y` is the middle of its shade. */
 export const LAMP = { x: 3.42, y: 1.5, z: 2.3 } as const;

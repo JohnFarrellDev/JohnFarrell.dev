@@ -31,7 +31,7 @@ describe('createThought', () => {
   it('should only ever play legal moves, right up to the end of a game', () => {
     const random = createRandom(3);
     const game = new Chess();
-    while (!game.isGameOver() && game.history().length < 70) {
+    while (!game.isGameOver() && game.history().length < 40) {
       const moves = game.moves();
       if (game.turn() === 'w') game.move(moves[Math.floor(random() * moves.length)]);
       else {

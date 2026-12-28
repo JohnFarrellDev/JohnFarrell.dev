@@ -34,7 +34,7 @@ interface DioramaProps {
 
 /** Text can still be read when the room is turned or zoomed underneath it, and makes way for a game of chess. */
 const TEXT =
-  'hero-halo transition-[opacity,visibility] duration-500 group-data-[playing=true]:invisible group-data-[playing=true]:opacity-0';
+  'hero-legible transition-[opacity,visibility] duration-500 group-data-[playing=true]:invisible group-data-[playing=true]:opacity-0';
 
 /** Fills its parent, with the room fitted in between the text. */
 export function Diorama({ intro, links }: DioramaProps) {

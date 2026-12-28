@@ -10,7 +10,7 @@ export function Hero() {
             <h1 className="night:text-white text-5xl font-bold min-[900px]:text-6xl min-[1800px]:max-w-[6em]">
               Hello, I'm John
             </h1>
-            <h2 className="night:text-gray-300 mb-0 text-base text-balance text-gray-600 min-[900px]:text-lg min-[1800px]:max-w-[14em] min-[1800px]:leading-snug">
+            <h2 className="night:text-gray-300 mb-0 text-base text-balance text-gray-700 min-[900px]:text-lg min-[1800px]:max-w-[14em] min-[1800px]:leading-snug">
               I'm a software developer with a focus on the web
             </h2>
           </>

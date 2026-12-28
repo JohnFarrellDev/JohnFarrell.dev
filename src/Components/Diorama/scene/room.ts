@@ -22,8 +22,6 @@ export function createRoom(materials: Materials) {
   return {
     group,
     lamp,
-    /** Anything fixed to this wall belongs in here, so that it disappears along with the wall. */
-    backWall,
     /** From behind a wall there should be nothing left of it, or of whatever is fixed to it. */
     hideWallsFacingAway(camera: THREE.Vector3) {
       backWall.visible = camera.z > 0;
