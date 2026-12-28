@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { type BatchedMesh, RIG, type Rig } from './batch';
+import { AT_REST, type BatchedMesh, RIG, type Rig } from './batch';
 
 const THICKNESS = 3;
 /** Marks the pixels an interactive object covers, so its outline is only drawn around them. 1 is the window. */
@@ -9,23 +9,14 @@ const COVERED_PIECE = 3;
 
 const vertexShader = /* glsl */ `
   uniform vec2 uPixel;
-  #ifdef RIGGED
-    ${RIG.declarations}
-  #endif
+  ${RIG.declarations}
   void main() {
     vec3 transformed = position;
     vec3 objectNormal = normal;
-    #ifdef RIGGED
-      ${RIG.rows}
-      ${RIG.normal}
-      ${RIG.position}
-    #endif
-    vec4 local = vec4(transformed, 1.0);
-    #ifdef USE_INSTANCING
-      local = instanceMatrix * local;
-      objectNormal = mat3(instanceMatrix) * objectNormal;
-    #endif
-    gl_Position = projectionMatrix * modelViewMatrix * local;
+    ${RIG.rows}
+    ${RIG.normal}
+    ${RIG.position}
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
     vec2 direction = (projectionMatrix * vec4(normalMatrix * objectNormal, 0.0)).xy;
     float size = length(direction / uPixel);
     if (size > 0.0) gl_Position.xy += direction / size * ${THICKNESS.toFixed(1)} * gl_Position.w;
@@ -56,12 +47,7 @@ export function createOutline(sources: THREE.Mesh[]) {
     const { rig = null } = source.userData as Partial<BatchedMesh['userData']>;
     const outline = createInflatedMaterial(COVERED, rig);
     inflated.push(outline);
-    let copy = new THREE.Mesh(source.geometry, outline.material);
-    if (source instanceof THREE.InstancedMesh) {
-      const instanced = new THREE.InstancedMesh(source.geometry, outline.material, source.count);
-      instanced.instanceMatrix = source.instanceMatrix;
-      copy = instanced;
-    }
+    const copy = new THREE.Mesh(source.geometry, outline.material);
     copy.matrixAutoUpdate = false;
     copy.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
     copy.frustumCulled = false;
@@ -127,11 +113,10 @@ function createInflatedMaterial(covered: number, rig: Rig | null = null) {
     /** The size of one pixel in clip space. */
     uPixel: { value: new THREE.Vector2(1, 1) },
     uColour: { value: new THREE.Color('#14b8c6') },
-    ...(rig && { uParts: rig.uParts }),
+    uPose: { value: rig?.pose ?? AT_REST },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
-    defines: rig ? { RIGGED: '', ...rig.defines } : {},
     vertexShader,
     fragmentShader,
     side: THREE.DoubleSide,

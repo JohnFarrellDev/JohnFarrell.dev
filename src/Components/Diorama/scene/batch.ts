@@ -1,8 +1,5 @@
 import * as THREE from 'three';
 
-/** Room for the parts is added this many at a time, so that batches of a similar size can share their shaders. */
-const PART_STEP = 8;
-
 /** Where the triangles that cast shadows are in the index of a batch, by which of their sides cast them. */
 export interface Casters {
   back: { start: number; count: number };
@@ -11,10 +8,10 @@ export interface Casters {
 
 export interface Rig {
   parts: THREE.Object3D[];
-  /** The top three rows of each part's matrix, which is all of it that ever changes. */
-  uParts: { value: Float32Array };
-  /** Every material that uses the rig needs these. */
-  defines: { RIG_ROWS: number };
+  /** One row for each part, with the top three rows of its matrix side by side. The fourth never changes. */
+  pose: THREE.DataTexture;
+  /** Goes up whenever any of the parts has moved. */
+  version: number;
 }
 
 export type BatchedMesh = THREE.Mesh & { userData: { casters: Casters; rig: Rig | null } };
@@ -25,17 +22,21 @@ export interface BatchPiece {
   material: THREE.Material;
   part: number;
   shadow: 'back' | 'both' | null;
+  /** The other side of something thin, which the shaders turn to face the opposite way. */
+  isBack: boolean;
 }
 
 const RIG_DECLARATIONS = /* glsl */ `
   attribute float part;
-  uniform vec4 uParts[RIG_ROWS];
+  uniform highp sampler2D uPose;
 `;
+/** Backs have their part stored as a negative number, starting from -1. */
 const RIG_ROWS = /* glsl */ `
-  int row = int(part) * 3;
-  vec4 rowX = uParts[row];
-  vec4 rowY = uParts[row + 1];
-  vec4 rowZ = uParts[row + 2];
+  float facing = part < 0.0 ? -1.0 : 1.0;
+  int partRow = int(part < 0.0 ? -part - 1.0 : part);
+  vec4 rowX = texelFetch(uPose, ivec2(0, partRow), 0);
+  vec4 rowY = texelFetch(uPose, ivec2(1, partRow), 0);
+  vec4 rowZ = texelFetch(uPose, ivec2(2, partRow), 0);
 `;
 /** Cross products give the inverse transpose, give or take its length, so squashed parts are still lit correctly. */
 const RIG_NORMAL = /* glsl */ `
@@ -51,66 +52,104 @@ const RIG_POSITION = /* glsl */ `
 /** The same for shaders of our own. Expects `transformed` and `objectNormal` to have been declared. */
 export const RIG = { declarations: RIG_DECLARATIONS, rows: RIG_ROWS, normal: RIG_NORMAL, position: RIG_POSITION };
 
-/** Paint has no texture, so its colour and finish can be stored with every vertex and one material can draw all of it. */
-function isPaint(material: THREE.Material): material is THREE.MeshStandardMaterial {
-  return (
-    material instanceof THREE.MeshStandardMaterial &&
-    !material.map &&
-    !material.bumpMap &&
-    !material.transparent &&
-    !material.dithering &&
-    material.emissive.getHex() === 0
-  );
+/** For everything that does not have a rig. Geometry without parts reads the first row. */
+export const AT_REST = createPose(1);
+AT_REST.image.data!.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
+
+/** Stands in for a missing texture, so that everything with either kind can share the shaders for both. */
+const BLANK = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+BLANK.needsUpdate = true;
+const BLANK_COLOUR = BLANK.clone();
+BLANK_COLOUR.colorSpace = THREE.SRGBColorSpace;
+BLANK_COLOUR.needsUpdate = true;
+
+function createPose(parts: number) {
+  const pose = new THREE.DataTexture(new Float32Array(parts * 12), 3, parts, THREE.RGBAFormat, THREE.FloatType);
+  pose.needsUpdate = true;
+  return pose;
 }
 
-function isPlainGlow(material: THREE.Material): material is THREE.MeshBasicMaterial {
-  return (
-    material instanceof THREE.MeshBasicMaterial && !material.map && !material.transparent && !material.userData.changes
-  );
+function isTextured(material: THREE.Material) {
+  const { map, bumpMap } = material as THREE.MeshStandardMaterial;
+  return Boolean(map || bumpMap);
 }
 
+/**
+ * `paint` and `glow` keep their colour and finish with every vertex, so that one material can draw all of them. Anything
+ * that has a texture, is see-through or changes over time needs a material of its `own`.
+ */
 type Look = 'paint' | 'glow' | 'own';
 
 function getLook(material: THREE.Material): Look {
-  if (isPaint(material)) return 'paint';
-  return isPlainGlow(material) ? 'glow' : 'own';
+  if (isTextured(material) || material.transparent || material.userData.changes) return 'own';
+  if (material instanceof THREE.MeshBasicMaterial) return 'glow';
+  return (material as THREE.MeshStandardMaterial).emissive.getHex() === 0 ? 'paint' : 'own';
 }
 
-/** Teaches one of three's materials about moving parts and painted vertices. */
-function adapt(material: THREE.Material, isPainted: boolean, rig: Rig | null) {
-  if (rig) material.defines = { ...material.defines, ...rig.defines };
+/**
+ * Teaches one of three's materials about moving parts and painted vertices. Every different combination of features needs
+ * shaders of its own, which take far longer to compile than anything else about loading the room. So everything ends up
+ * with the same ones, whether or not it uses all that they can do.
+ */
+function adapt(material: THREE.Material, rig: Rig | null) {
+  const uPose = { value: rig?.pose ?? AT_REST };
+  if (material.userData.uPose && material.userData.uPose.value !== uPose.value) {
+    throw new Error('A material can only follow one rig');
+  }
+  material.userData.uPose = uPose;
+  // Their backs are part of the geometry.
+  material.side = THREE.FrontSide;
+  const isLit = material instanceof THREE.MeshStandardMaterial;
+  const isPainted = isLit && !isTextured(material);
+  if (isLit && !isPainted) {
+    material.map ??= BLANK_COLOUR;
+    material.bumpMap ??= BLANK;
+  } else {
+    (material as THREE.MeshStandardMaterial).vertexColors = true;
+    material.dithering = isPainted;
+  }
+
   material.onBeforeCompile = (shader) => {
-    if (rig) {
-      shader.uniforms.uParts = rig.uParts;
+    shader.uniforms.uPose = uPose;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${RIG.declarations}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${RIG.rows}${RIG.normal}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${isLit ? '' : RIG.rows}${RIG.position}`);
+    if (isLit) {
+      // Like in three.js, shadows on the back are looked up as though from the front, unless it is see-through.
+      const [chunk, normal] = material.transparent
+        ? ['#include <defaultnormal_vertex>', 'transformedNormal']
+        : ['#include <normal_vertex>', 'vNormal'];
+      shader.vertexShader = shader.vertexShader.replace(chunk, `${chunk}\n${normal} *= facing;`);
+    }
+    if (isLit && !isPainted) {
+      // Bumps on the front are dents in the back.
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${RIG.declarations}`)
-        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${RIG.rows}${RIG.normal}`)
+        .replace('#include <common>', '#include <common>\nvarying float vFacing;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacing = facing;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vFacing;')
         .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>\n${material instanceof THREE.MeshBasicMaterial ? RIG.rows : ''}${RIG.position}`
+          '#include <normal_fragment_maps>',
+          'normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd(), vFacing );'
         );
     }
-    if (isPainted) {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 finish;\nvarying vec2 vFinish;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFinish;')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
-    }
+    if (!isPainted) return;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 finish;\nvarying vec2 vFinish;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFinish;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
   };
-  material.customProgramCacheKey = () => `${isPainted ? 'painted' : ''} ${rig ? 'rigged' : ''}`;
+  material.customProgramCacheKey = () => (isPainted ? 'painted' : 'rigged');
   return material;
 }
 
 export function createMaterial(source: THREE.Material, look: Look, rig: Rig | null) {
-  const { side } = source;
-  if (look === 'paint') {
-    return adapt(new THREE.MeshStandardMaterial({ side, vertexColors: true }), true, rig);
-  }
-  if (look === 'glow') return adapt(new THREE.MeshBasicMaterial({ side, vertexColors: true }), false, rig);
-  return rig ? adapt(source, false, rig) : source;
+  if (look === 'paint') return adapt(new THREE.MeshStandardMaterial(), rig);
+  return adapt(look === 'glow' ? new THREE.MeshBasicMaterial() : source, rig);
 }
 
 /**
@@ -133,20 +172,24 @@ export function batch(group: THREE.Object3D, moving: THREE.Object3D[] = []): Bat
     const index = parts.indexOf(part);
     const { material } = object;
     const look = getLook(material);
-    const key = look === 'own' ? material.uuid : look + material.side;
+    const key = look === 'own' ? material.uuid : look;
     if (!batches.has(key)) batches.set(key, { source: object, look, pieces: [] });
-    batches.get(key)!.pieces.push({
+    const piece: BatchPiece = {
       geometry: object.geometry,
       matrix: toPart[index].clone().multiply(object.matrixWorld),
       material,
       part: index,
       shadow: object.castShadow ? getShadowSide(material) : null,
-    });
+      isBack: false,
+    };
+    const { pieces } = batches.get(key)!;
+    pieces.push(piece);
+    if (material.side === THREE.DoubleSide) pieces.push({ ...piece, shadow: null, isBack: true });
     merged.push(object);
   });
 
   const meshes = Array.from(batches.values()).map(({ source, look, pieces }) => {
-    const { geometry, casters } = joinPieces(pieces, look, rig !== null);
+    const { geometry, casters } = joinPieces(pieces, look);
     const result = createBatchedMesh(
       geometry,
       createMaterial(source.material as THREE.Material, look, rig),
@@ -170,8 +213,7 @@ export function drawLast(meshes: BatchedMesh[]) {
 }
 
 export function createRig(parts: THREE.Object3D[]): Rig {
-  const rows = Math.ceil(parts.length / PART_STEP) * PART_STEP * 3;
-  return { parts, uParts: { value: new Float32Array(rows * 4) }, defines: { RIG_ROWS: rows } };
+  return { parts, pose: createPose(parts.length), version: 0 };
 }
 
 export function createBatchedMesh(
@@ -193,21 +235,25 @@ export function createBatchedMesh(
   return result as unknown as BatchedMesh;
 }
 
+const row = new Float32Array(12);
+
 /** Copies where each part is to where the shaders look for it. Anything invisible is shrunk to nothing. */
-export function poseRig({ parts, uParts }: Rig) {
-  const rows = uParts.value;
+export function poseRig(rig: Rig) {
+  const { parts, pose } = rig;
+  const data = pose.image.data as Float32Array;
+  let hasMoved = false;
   for (let i = 0; i < parts.length; i++) {
     const { visible, matrixWorld } = parts[i];
-    const { elements } = matrixWorld;
-    const at = i * 12;
-    if (!visible) {
-      rows.fill(0, at, at + 12);
-      continue;
-    }
-    for (let row = 0; row < 3; row++) {
-      for (let column = 0; column < 4; column++) rows[at + row * 4 + column] = elements[column * 4 + row];
+    for (let to = 0; to < 12; to++) {
+      row[to] = visible ? matrixWorld.elements[(to % 4) * 4 + (to >> 2)] : 0;
+      if (data[i * 12 + to] === row[to]) continue;
+      data[i * 12 + to] = row[to];
+      hasMoved = true;
     }
   }
+  if (!hasMoved) return;
+  rig.version++;
+  pose.needsUpdate = true;
 }
 
 function getShadowSide(material: THREE.Material) {
@@ -215,13 +261,17 @@ function getShadowSide(material: THREE.Material) {
   return side === THREE.DoubleSide ? 'both' : 'back';
 }
 
-/** Writes every piece into one set of buffers, with those that cast shadows first so that they can be drawn alone. */
-export function joinPieces(pieces: BatchPiece[], look: Look, isRigged: boolean) {
-  const order = { back: 0, both: 1, none: 2 };
-  const sorted = [...pieces].sort((a, b) => order[a.shadow ?? 'none'] - order[b.shadow ?? 'none']);
+/**
+ * Writes every piece into one set of buffers. Those that cast the same kind of shadow are kept together so that they can
+ * be drawn alone, and backs come first in case they can be seen through the front.
+ */
+export function joinPieces(pieces: BatchPiece[], look: Look) {
+  const kinds = ['back', 'both', null];
+  const getOrder = ({ isBack, shadow }: BatchPiece) => (isBack ? -1 : kinds.indexOf(shadow));
+  const sorted = [...pieces].sort((a, b) => getOrder(a) - getOrder(b));
   const material = pieces[0].material as THREE.MeshStandardMaterial;
-  const needsUv = look === 'own' && Boolean(material.map || material.bumpMap);
-  const needsColour = look !== 'own' || material.vertexColors;
+  const needsUv = look === 'own' && isTextured(material);
+  const isPainted = !needsUv && material instanceof THREE.MeshStandardMaterial;
 
   let vertexCount = 0;
   let indexCount = 0;
@@ -233,16 +283,16 @@ export function joinPieces(pieces: BatchPiece[], look: Look, isRigged: boolean) 
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = needsUv ? new Float32Array(vertexCount * 2) : null;
-  const colours = needsColour ? new Float32Array(vertexCount * 3) : null;
-  const finishes = look === 'paint' ? new Float32Array(vertexCount * 2) : null;
-  const parts = isRigged ? new Float32Array(vertexCount) : null;
+  const colours = needsUv ? null : new Float32Array(vertexCount * 3);
+  const finishes = isPainted ? new Float32Array(vertexCount * 2) : null;
+  const parts = pieces.some(({ part, isBack }) => part > 0 || isBack) ? new Float32Array(vertexCount) : null;
   const indices = vertexCount > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
   const casters: Casters = { back: { start: 0, count: 0 }, both: { start: 0, count: 0 } };
 
   const normalMatrix = new THREE.Matrix3();
   let vertex = 0;
   let written = 0;
-  sorted.forEach(({ geometry, matrix, material: own, part, shadow }) => {
+  sorted.forEach(({ geometry, matrix, material: own, part, shadow, isBack }) => {
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
     const { count } = position;
@@ -252,7 +302,7 @@ export function joinPieces(pieces: BatchPiece[], look: Look, isRigged: boolean) 
     normals.set(normal.array, vertex * 3);
     transformNormals(normals, vertex, end, normalMatrix.getNormalMatrix(matrix));
     if (uvs) uvs.set(geometry.getAttribute('uv').array, vertex * 2);
-    if (parts) parts.fill(part, vertex, end);
+    if (parts) parts.fill(isBack ? -part - 1 : part, vertex, end);
     if (colours) {
       const { color, vertexColors } = own as THREE.MeshStandardMaterial;
       const painted = vertexColors ? geometry.getAttribute('color').array : null;
@@ -279,6 +329,9 @@ export function joinPieces(pieces: BatchPiece[], look: Look, isRigged: boolean) 
       for (let i = 0; i < array.length; i++) indices[written++] = array[i] + vertex;
     } else {
       for (let i = 0; i < count; i++) indices[written++] = vertex + i;
+    }
+    if (isBack) {
+      for (let i = start; i < written; i += 3) [indices[i], indices[i + 1]] = [indices[i + 1], indices[i]];
     }
     if (shadow) {
       if (casters[shadow].count === 0) casters[shadow].start = start;

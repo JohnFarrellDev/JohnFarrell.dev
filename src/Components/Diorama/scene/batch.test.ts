@@ -60,6 +60,23 @@ describe('batch', () => {
     expect(geometry.index!.count).toBe(6 + 36 + 36);
   });
 
+  it('should give thin things a back that faces the other way', () => {
+    const curtain = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
+    const group = new THREE.Group();
+    group.add(mesh(new THREE.PlaneGeometry(), curtain));
+
+    const [{ geometry, material, userData }] = batch(group);
+
+    expect((material as THREE.Material).side).toBe(THREE.FrontSide);
+    // The back comes first, in case it can be seen through the front.
+    expect([geometry.attributes.part.getX(0), geometry.attributes.part.getX(4)]).toEqual([-1, 0]);
+    const [a, b, c] = Array.from(geometry.index!.array);
+    const [d, e, f] = Array.from(geometry.index!.array).slice(6);
+    expect([a, b, c].map((corner) => corner + 4)).toEqual([e, d, f]);
+    // Only one of the two is needed for the shadow.
+    expect(userData.casters.both).toEqual({ start: 6, count: 6 });
+  });
+
   it('should follow the parts that move', () => {
     const group = new THREE.Group();
     const arm = new THREE.Group();
@@ -74,10 +91,15 @@ describe('batch', () => {
     group.updateMatrixWorld();
     const rig = painted.userData.rig!;
     poseRig(rig);
-    expect(Array.from(rig.uParts.value.slice(12, 24))).toEqual([1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9]);
+    expect(Array.from(rig.pose.image.data!.slice(12, 24))).toEqual([1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9]);
 
     arm.visible = false;
     poseRig(rig);
-    expect(rig.uParts.value.slice(12, 24).every((value) => value === 0)).toBe(true);
+    expect(Array.from(rig.pose.image.data!.slice(12, 24))).toEqual(Array(12).fill(0));
+    expect(rig.version).toBe(2);
+
+    poseRig(rig);
+    // Nothing has moved, so there is nothing new to send to the graphics card.
+    expect(rig.version).toBe(2);
   });
 });
