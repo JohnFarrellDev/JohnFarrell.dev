@@ -48,6 +48,12 @@ export function createPurr() {
     context = new AudioContext();
     volume = context.createGain();
     volume.gain.value = 0;
+    // Only the rest has to happen during the click. This would hold up the room for a moment.
+    setTimeout(addSound);
+  }
+
+  function addSound() {
+    if (!context || !volume) return;
     const samples = createPurrSamples(context.sampleRate);
     const buffer = context.createBuffer(1, samples.length, context.sampleRate);
     buffer.copyToChannel(samples, 0);
