@@ -58,21 +58,42 @@ export function createLegs(cloth: Cloth) {
       cloth.jeans
     )
   );
+  /** Joins the tops of his legs, which is what he sits on. */
+  const bottom = joint(
+    mesh(
+      loft(
+        [
+          { at: [-0.088, 0, 0], rx: 0.085 },
+          { at: [0, 0, 0], rx: 0.084 },
+          { at: [0.088, 0, 0], rx: 0.085 },
+        ],
+        { across: [0, 1, 0], dome: 1 }
+      ),
+      cloth.jeans
+    )
+  );
   const legs = ([-1, 1] as const).map((side) => ({ side, ...createLeg(cloth, side) }));
-  group.add(pelvis, ...legs.map((leg) => leg.group));
+  group.add(pelvis, bottom, ...legs.map((leg) => leg.group));
 
   const hip = new THREE.Vector3();
   const ankle = new THREE.Vector3();
 
   return {
     group,
-    moving: [pelvis, ...legs.flatMap(({ moving }) => moving)],
+    moving: [pelvis, bottom, ...legs.flatMap(({ moving }) => moving)],
     update({ feet, hips, stand, feetUp }: LegsPose) {
       pelvis.position.copy(hips.position);
       pelvis.quaternion.copy(hips.quaternion);
+      // Folds up when he sits, or it would come out underneath the chair.
+      pelvis.scale.y = lerp(0.4, 1, stand);
+      const height = stand * -HIP_JOINT;
+      const depth = lerp(0.05, -0.002, stand);
+      bottom.position.set(0, height, depth).applyQuaternion(hips.quaternion).add(hips.position);
+      bottom.quaternion.copy(hips.quaternion);
+      bottom.scale.set(lerp(1, 0.85, stand), 1, 1);
       legs.forEach(({ side, place }) => {
         const foot = side === -1 ? feet.left : feet.right;
-        hip.set(side * lerp(0.095, 0.08, stand), stand * -HIP_JOINT, lerp(0.05, -0.002, stand));
+        hip.set(side * lerp(0.095, 0.08, stand), height, depth);
         hip.applyQuaternion(hips.quaternion).add(hips.position);
         ankle.set(foot.x, getAnkleHeight(foot) + feetUp * 0.07, foot.z);
         place(hip, ankle, foot.yaw, foot.pitch - feetUp * 0.25);

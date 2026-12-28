@@ -82,6 +82,9 @@ interface LoftOptions {
   dome?: number | [number, number];
 }
 
+/** How far along a domed end each of its rings is. */
+const DOME = [0.35, 0.65, 0.88, 0.999];
+
 /** Skins a smooth, closed surface over a series of elliptical rings. Used for anything soft: bodies, limbs, cats. */
 export function loft(rings: Ring[], options: LoftOptions = {}) {
   const { radial = 20, steps = 5, across = [1, 0, 0], squareness = 2, dome = 0.8 } = options;
@@ -98,7 +101,7 @@ export function loft(rings: Ring[], options: LoftOptions = {}) {
 
   const [firstDome, lastDome] = typeof dome === 'number' ? [dome, dome] : dome;
   const domeSections = (end: (typeof sections)[number], amountOfDome: number) =>
-    [0.35, 0.65, 0.88, 0.999].map((amount) => {
+    DOME.map((amount) => {
       const shrink = Math.sqrt(1 - amount * amount);
       const offset = Math.min(end.rx, end.rz) * amount * amountOfDome;
       return {
@@ -150,6 +153,16 @@ export function loft(rings: Ring[], options: LoftOptions = {}) {
   geometry.computeVertexNormals();
   smoothSeam(geometry, all.length, radial);
   return geometry;
+}
+
+/** Cuts a loft in two at one of its rings, so that either half can move. They overlap slightly to leave no gaps in between. */
+export function splitLoft(rings: Ring[], ring: number, options: LoftOptions = {}) {
+  const { radial = 20, steps = 5 } = options;
+  const whole = loft(rings, options);
+  const perRow = radial * 6;
+  const cut = (DOME.length + ring * steps) * perRow;
+  const indices = Array.from(whole.index!.array);
+  return [indices.slice(0, cut), indices.slice(cut - perRow)].map((half) => whole.clone().setIndex(half));
 }
 
 /** The first and last point of every ring share a position, so share their normal too. */
