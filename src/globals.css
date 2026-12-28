@@ -249,10 +249,21 @@
 }
 
 /* While the sky changes, the page changes at the same pace. */
+/* A border in the colour of the hero, which only shows where something overlaps the 3D room. */
+.hero-halo {
+  --halo: var(--color-primary-100);
+  filter: drop-shadow(2px 0 var(--halo)) drop-shadow(-2px 0 var(--halo)) drop-shadow(0 2px var(--halo))
+    drop-shadow(0 -2px var(--halo));
+
+  @variant night {
+    --halo: var(--color-night);
+  }
+}
+
 [data-hero-shifting] .hero-themed,
 [data-hero-shifting] .hero-themed * {
-  transition-property: color, background-color, border-color, fill, transform, opacity;
-  transition-duration: 3s, 3s, 3s, 3s, 0.3s, 0.3s;
+  transition-property: color, background-color, border-color, fill, filter, transform, opacity;
+  transition-duration: 3s, 3s, 3s, 3s, 3s, 0.3s, 0.3s;
 }
 
 @media (prefers-reduced-motion: reduce) {

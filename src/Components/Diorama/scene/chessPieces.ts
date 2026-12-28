@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Piece, PieceType } from './chessPosition';
 import { cylinder, mergeStatic, mesh, roundedBox } from './geometry';
 import type { Materials } from './materials';
+import { createInstanceOutline } from './outline';
 
 /** Half silhouettes as [radius, height] pairs in squares, spun into shape on the lathe. */
 const PROFILES: Record<PieceType, [number, number][]> = {
@@ -87,9 +88,16 @@ const TYPES: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
 const MOST_OF_A_KIND = 10;
 const KNIGHT_TURN = 0.95;
 
+interface DrawnPiece extends Pick<Piece, 'type' | 'colour'> {
+  position: THREE.Vector3;
+  scale: number;
+}
+
 /** One instanced mesh for each kind of piece, so that a full board costs twelve draw calls rather than sixty four. */
 export function createPieceMeshes({ lightWood, darkWood }: Materials) {
   const group = new THREE.Group();
+  const outline = createInstanceOutline();
+  group.add(outline.group);
   const meshes = new Map<string, THREE.InstancedMesh>();
   (['white', 'black'] as const).forEach((colour) =>
     TYPES.forEach((type) => {
@@ -113,14 +121,18 @@ export function createPieceMeshes({ lightWood, darkWood }: Materials) {
 
   return {
     group,
-    /** Draws every piece where it is now. */
-    place(pieces: (Pick<Piece, 'type' | 'colour'> & { position: THREE.Vector3; scale: number })[]) {
+    resize: outline.resize,
+    /** Draws every piece where it is now, with an outline around one of them. */
+    place<T extends DrawnPiece>(pieces: T[], outlined: T | null) {
+      outline.hide();
       meshes.forEach((instances) => (instances.count = 0));
-      pieces.forEach(({ type, colour, position, scale }) => {
+      pieces.forEach((piece) => {
+        const { type, colour, position, scale } = piece;
         const instances = meshes.get(colour + type)!;
         // Knights look across the board, but turned enough to be recognised from behind and above.
         turn.setFromAxisAngle(upright, (colour === 'white' ? 0 : Math.PI) + (type === 'n' ? KNIGHT_TURN : 0));
         instances.setMatrixAt(instances.count++, matrix.compose(position, turn, size.setScalar(scale)));
+        if (piece === outlined) outline.show(instances, instances.count - 1);
       });
       meshes.forEach((instances) => (instances.instanceMatrix.needsUpdate = true));
     },

@@ -22,7 +22,7 @@ export function CameraControls({ onMove, onReset }: CameraControlsProps) {
     <div
       role="group"
       aria-label="Camera"
-      className="night:border-white/20 night:bg-white/10 night:text-white flex h-[44px] items-center rounded-full border border-black/10 bg-white/70 px-[6px] text-gray-900 shadow-sm backdrop-blur-sm"
+      className="night:border-white/20 night:bg-night/75 night:text-white flex h-[44px] items-center rounded-full border border-black/10 bg-white/70 px-[6px] text-gray-900 shadow-sm backdrop-blur-sm"
     >
       {moves.map(({ move, label, path }) => (
         <ControlButton key={move} label={label} path={path} onClick={() => onMove(move)} />

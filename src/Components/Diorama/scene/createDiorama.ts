@@ -195,6 +195,8 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const pressedAt = new THREE.Vector2();
   /** Whether the pointer went down on one of the visitor's chess pieces, which it can then drag. */
   let isPressingPiece = false;
+  /** Where the mouse is on the canvas, so that what is under it stays right while the pieces and camera move. */
+  let mouse: { offsetX: number; offsetY: number } | null = null;
 
   function aimAt({ offsetX, offsetY }: Pick<MouseEvent, 'offsetX' | 'offsetY'>) {
     const x = (offsetX / canvas.clientWidth) * 2 - 1;
@@ -213,6 +215,13 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   function highlight(highlighted?: Interactive) {
     interactives.forEach((interactive) => interactive.outline.setVisible(interactive === highlighted));
     canvas.style.cursor = highlighted ? 'pointer' : '';
+  }
+
+  function hoverPiece() {
+    if (!match.isPlaying()) return;
+    if (mouse) aimAt(mouse);
+    const canClick = match.hover(mouse && raycaster.ray);
+    if (!match.isHolding()) canvas.style.cursor = canClick ? 'pointer' : '';
   }
 
   function hasDragged({ offsetX, offsetY }: MouseEvent) {
@@ -247,10 +256,10 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   }
 
   function onPointerMove(event: PointerEvent) {
+    mouse = event.pointerType === 'touch' ? null : { offsetX: event.offsetX, offsetY: event.offsetY };
     if (match.isPlaying()) {
       aimAt(event);
       if (match.isHolding() && hasDragged(event)) match.drag(raycaster.ray);
-      else if (event.buttons === 0) canvas.style.cursor = match.canClick(raycaster.ray) ? 'pointer' : '';
       return;
     }
     // Fingers cannot hover, and nothing should light up while the room is being turned.
@@ -258,6 +267,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   }
 
   function onPointerLeave() {
+    mouse = null;
     if (!match.isPlaying()) highlight();
   }
 
@@ -422,6 +432,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const { remote, body, isAtKeyboard } = routine.update(delta, wantedTheme !== shownTheme);
     const typing = screen.update(time, idleDelta, isAtKeyboard);
     if (typing.pressed) person.pressKey();
+    hoverPiece();
     match.update(delta);
     chess.setChair(body.atBoard);
     person.update(time, reducedMotion ? 1 : delta, isAtKeyboard && !typing.isPausing, remote, body, {
@@ -458,6 +469,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     const previousDistance = framing.distance;
     applyFraming();
     interactives.forEach(({ outline }) => outline.resize(width, height));
+    chess.board.resize(width, height);
     camera.aspect = width / height;
     if (!isRefocusing) pictureOffset.set(framing.offsetX, framing.offsetY);
     offsetPicture();

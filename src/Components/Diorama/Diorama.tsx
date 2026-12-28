@@ -32,9 +32,9 @@ interface DioramaProps {
   links?: ReactNode;
 }
 
-/** Text makes way for a game of chess. */
+/** Text can still be read when the room is turned or zoomed underneath it, and makes way for a game of chess. */
 const TEXT =
-  'transition-[opacity,visibility] duration-500 group-data-[playing=true]:invisible group-data-[playing=true]:opacity-0';
+  'hero-halo transition-[opacity,visibility] duration-500 group-data-[playing=true]:invisible group-data-[playing=true]:opacity-0';
 
 /** Fills its parent, with the room fitted in between the text. */
 export function Diorama({ intro, links }: DioramaProps) {
@@ -145,7 +145,7 @@ export function Diorama({ intro, links }: DioramaProps) {
         {status === 'loading' && (
           <p
             role="status"
-            className="night:border-white/20 night:bg-white/10 night:text-white mb-0 flex h-[44px] items-center gap-[10px] rounded-full border border-black/10 bg-white/70 px-[18px] text-gray-900 shadow-sm"
+            className="night:border-white/20 night:bg-night/75 night:text-white mb-0 flex h-[44px] items-center gap-[10px] rounded-full border border-black/10 bg-white/70 px-[18px] text-gray-900 shadow-sm"
           >
             <span
               aria-hidden
