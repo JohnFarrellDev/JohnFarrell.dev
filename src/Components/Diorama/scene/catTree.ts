@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import { type Vec3, cylinder, deform, mergeStatic, mesh, roundedBox, tube } from './geometry';
+import { batch } from './batch';
+import { type Vec3, cylinder, deform, mesh, roundedBox, tube } from './geometry';
 import { CAT_TREE, TRIXIE } from './layout';
 import type { Materials } from './materials';
 
@@ -85,10 +86,14 @@ export function createCatTree(materials: Materials) {
 
   const group = new THREE.Group();
   group.position.set(CAT_TREE.x, 0, CAT_TREE.z);
-  group.add(mergeStatic(tree), ball);
+  tree.position.copy(group.position);
+  batch(ball);
+  group.add(ball);
 
   return {
     group,
+    /** Everything that never moves. */
+    still: tree,
     /** Where the cat should be placed, relative to the tree. */
     bed: new THREE.Vector3(TRIXIE.x - CAT_TREE.x, TRIXIE.y, TRIXIE.z - CAT_TREE.z),
     update(time: number) {

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-import { type Vec3, bar, cylinder, deform, mergeStatic, mesh, roundedBox } from './geometry';
+import { type Vec3, bar, cylinder, deform, mesh, roundedBox } from './geometry';
 import { DESK, KEYBOARD, MONITOR, MOUSE } from './layout';
 import type { Materials } from './materials';
+import { PREVIEW_AREA } from './screen';
 
 export function createDesk(materials: Materials, screen: THREE.Texture) {
   const group = new THREE.Group();
@@ -15,17 +16,28 @@ export function createDesk(materials: Materials, screen: THREE.Texture) {
     createTower(materials),
     createDrawers(materials)
   );
-  group.add(mergeStatic(furniture));
-
   const display = new THREE.MeshBasicMaterial({ map: screen, toneMapped: false });
-  group.add(
-    mesh(new THREE.PlaneGeometry(MONITOR.width - 0.02, MONITOR.height - 0.025), display, {
-      position: [MONITOR.x, MONITOR.y + 0.004, MONITOR.z + 0.0165],
-      castShadow: false,
-      receiveShadow: false,
-    })
-  );
-  return { group, display };
+  const [width, height] = [MONITOR.width - 0.02, MONITOR.height - 0.025];
+  const [x, y, z] = [MONITOR.x, MONITOR.y + 0.004, MONITOR.z + 0.0165];
+  const unlit = { castShadow: false, receiveShadow: false };
+  // A flash laid over the preview, as redrawing the picture on every frame of it would take far longer.
+  const { left, right, top, bottom } = PREVIEW_AREA;
+  const flashing = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+  const flash = mesh(new THREE.PlaneGeometry(width * (right - left), height * (bottom - top)), flashing, {
+    position: [x + width * ((left + right) / 2 - 0.5), y + height * (0.5 - (top + bottom) / 2), z + 0.0003],
+    ...unlit,
+  });
+  group.add(mesh(new THREE.PlaneGeometry(width, height), display, { position: [x, y, z], ...unlit }), flash);
+  return {
+    group,
+    still: furniture,
+    updateDisplay(brightness: number, flashOpacity: number) {
+      display.color.setScalar(brightness);
+      flashing.color.setScalar(brightness);
+      flashing.opacity = flashOpacity;
+      flash.visible = flashOpacity > 0;
+    },
+  };
 }
 
 function createTable({ walnut, deskMat, whitePaint, blackPlastic }: Materials) {

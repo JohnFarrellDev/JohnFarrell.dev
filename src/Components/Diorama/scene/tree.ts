@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import { type Vec3, deform, loft, mergeStatic, mesh } from './geometry';
+import { batch } from './batch';
+import { type Vec3, deform, joint, loft, mesh, repeat } from './geometry';
 import { createRandom } from './math';
 
 const LEAVES = 900;
@@ -16,22 +17,18 @@ const CLUMPS: [number, number, number, number][] = [
   [-0.02, 1.78, 0, 0.3],
 ];
 
-/** The tree outside. `material` options are shared so that it can only be seen through the window. */
+/** The tree outside. `windowOnly` is what stops it from being seen anywhere but through the window. */
 export function createTree(windowOnly: THREE.MeshStandardMaterialParameters) {
   const tree = new THREE.Group();
-  const bark = new THREE.MeshStandardMaterial({ ...windowOnly, color: '#6f5440', roughness: 1 });
-  const foliage = new THREE.MeshStandardMaterial({ ...windowOnly, color: '#4f8a3a', roughness: 0.95 });
-  const leaf = new THREE.MeshStandardMaterial({
-    ...windowOnly,
-    color: '#ffffff',
-    roughness: 0.9,
-    side: THREE.DoubleSide,
-  });
+  // Leaves can be seen from both sides, and everything having the same two sides is what lets it be drawn in one go.
+  const side = THREE.DoubleSide;
+  const bark = new THREE.MeshStandardMaterial({ color: '#6f5440', roughness: 1, side });
+  const foliage = new THREE.MeshStandardMaterial({ color: '#4f8a3a', roughness: 0.95, side });
+  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side });
   const hidden = { castShadow: false, receiveShadow: false };
 
-  const branches = new THREE.Group();
   const addBranch = (from: Vec3, middle: Vec3, to: Vec3, radius: number) =>
-    branches.add(
+    tree.add(
       mesh(
         loft(
           [
@@ -56,15 +53,14 @@ export function createTree(windowOnly: THREE.MeshStandardMaterialParameters) {
       point.multiplyScalar(0.94 + lumps * 0.1);
       point.y *= 0.86;
     });
-    branches.add(mesh(clump, foliage, { ...hidden, position: [x, y, z] }));
+    tree.add(mesh(clump, foliage, { ...hidden, position: [x, y, z] }));
   });
-  tree.add(mergeStatic(branches));
 
   // Loose leaves cover the clumps so that they do not read as balloons.
   const shape = new THREE.CircleGeometry(0.03, 5);
   shape.scale(0.62, 1.25, 1);
-  const leaves = new THREE.InstancedMesh(shape, leaf, LEAVES);
-  const matrix = new THREE.Matrix4();
+  const matrices: THREE.Matrix4[] = [];
+  const colours: number[] = [];
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
   const size = new THREE.Vector3();
@@ -75,22 +71,25 @@ export function createTree(windowOnly: THREE.MeshStandardMaterialParameters) {
     rotation.setFromEuler(new THREE.Euler(random() * 2 - 1, random() * 2 - 1, random() * 6));
     position.multiplyScalar(radius * (0.92 + random() * 0.16));
     position.set(position.x + x, position.y * 0.88 + y, position.z + z);
-    leaves.setMatrixAt(i, matrix.compose(position, rotation, size.setScalar(0.75 + random() * 0.7)));
-    leaves.setColorAt(i, colour.setHSL(0.25 + random() * 0.06, 0.42 + random() * 0.14, 0.26 + random() * 0.2));
+    matrices.push(new THREE.Matrix4().compose(position, rotation, size.setScalar(0.75 + random() * 0.7)));
+    colour.setHSL(0.25 + random() * 0.06, 0.42 + random() * 0.14, 0.26 + random() * 0.2);
+    for (let corner = 0; corner < shape.getAttribute('position').count; corner++) colours.push(...colour.toArray());
   }
+  const foliageGeometry = repeat(shape, matrices);
+  foliageGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  const leaves = joint(mesh(foliageGeometry, leaf, hidden));
   tree.add(leaves);
 
-  // Drawn after the window has been marked out. Only set on meshes, because on a group it takes priority over everything.
-  tree.traverse((object) => {
-    if (object instanceof THREE.Mesh) object.renderOrder = -1;
-  });
+  const [everything] = batch(tree, [leaves]);
+  const material = everything.material as THREE.MeshStandardMaterial;
+  material.setValues(windowOnly);
+  // Drawn after the window has been marked out.
+  everything.renderOrder = -1;
   return {
     tree,
     update(time: number, darkness: number) {
       // The lamp indoors would otherwise light the leaves as though there were no wall in the way.
-      [bark, foliage, leaf].forEach((material, index) => {
-        material.color.set(['#6f5440', '#4f8a3a', '#ffffff'][index]).multiplyScalar(1 - darkness * 0.72);
-      });
+      material.color.setScalar(1 - darkness * 0.72);
       // A light breeze.
       tree.rotation.z = Math.sin(time * 0.6) * 0.012 + Math.sin(time * 1.7) * 0.005;
       leaves.position.set(Math.sin(time * 1.9) * 0.006, Math.sin(time * 2.6) * 0.004, 0);

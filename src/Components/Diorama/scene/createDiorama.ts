@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import type { HeroTheme } from '@/Utilities/heroTheme';
 
+import { batch } from './batch';
 import { createCat } from './cat';
 import { createCatTree } from './catTree';
 import { createChess } from './chess';
@@ -23,6 +24,7 @@ import { SKY_DURATION } from './remoteTimeline';
 import { createRoom } from './room';
 import { createRoutine } from './routine';
 import { createScreen } from './screen';
+import { createShadows } from './shadows';
 import { createWheelLatch, wheelZoomFactor } from './wheelZoom';
 
 interface DioramaOptions {
@@ -61,9 +63,11 @@ const GAME_BOUNDS = new THREE.Box3(
 export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
   const { reducedMotion, onThemeShown, onThemeToggled, onChessChanged } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
+  // The shadows are worked out by `createShadows`, but this is still what lets everything receive them.
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  renderer.autoClear = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.96;
 
@@ -74,7 +78,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   environment.dispose();
 
   const materials = createMaterials();
-  const screen = createScreen();
+  const screen = createScreen(renderer);
   const room = createRoom(materials);
   const desk = createDesk(materials, screen.texture);
   const catTree = createCatTree(materials);
@@ -88,7 +92,13 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const purr = createPurr();
   hearts.group.position.copy(catTree.bed);
   catTree.group.add(cat.group, hearts.group);
-  scene.add(room.group, desk.group, catTree.group, chess.group, person.group, outside.group);
+  const still = new THREE.Group();
+  still.add(room.still, desk.still, catTree.still);
+  batch(still);
+  scene.add(still, room.group, desk.group, catTree.group, chess.group, person.group, outside.group);
+  scene.matrixWorldAutoUpdate = false;
+  scene.updateMatrixWorld();
+  const shadows = createShadows(renderer, scene, lighting.casters, room.sunBlockers);
 
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
   const controls = new OrbitControls(camera, canvas);
@@ -335,7 +345,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     outside.update(time, darkness, sunset);
     room.lamp.setBrightness(lampBrightness);
     // Real screens look brighter in a dark room.
-    desk.display.color.setScalar(lerp(0.88, 1, darkness));
+    desk.updateDisplay(lerp(0.88, 1, darkness), screen.getFlash());
   }
 
   function getFraming() {
@@ -440,9 +450,11 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     updateLight(delta);
     updateCamera(delta);
 
-    // Every light redraws the whole room for its shadows, so do that at half the frame rate.
+    scene.updateMatrixWorld();
+    // Shadows are too soft for anybody to notice that they move at half the frame rate.
     refreshShadows = !refreshShadows;
-    renderer.shadowMap.needsUpdate = refreshShadows;
+    if (refreshShadows) shadows.update();
+    renderer.clear();
     renderer.render(scene, camera);
   }
 
@@ -551,6 +563,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
         object.geometry.dispose();
         [object.material].flat().forEach(disposeMaterial);
       });
+      shadows.dispose();
       environmentMap.dispose();
       renderer.dispose();
     },

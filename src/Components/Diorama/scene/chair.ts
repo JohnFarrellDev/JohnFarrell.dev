@@ -1,16 +1,14 @@
 import * as THREE from 'three';
 
-import { bar, cylinder, deform, mergeStatic, mesh, roundedBox } from './geometry';
+import { batch } from './batch';
+import { bar, cylinder, deform, mesh, roundedBox } from './geometry';
 import { CHAIR } from './layout';
 import type { Materials } from './materials';
 import { createOutline } from './outline';
 
 /** The seat faces the desk (-z) and turns on its base. */
 export function createChair(materials: Materials) {
-  // Its own copies, because the outline marks everything that shares a material with it.
-  const blackPlastic = materials.blackPlastic.clone();
-  const blackMetal = materials.blackMetal.clone();
-  const greyPlastic = materials.greyPlastic.clone();
+  const { blackPlastic, blackMetal, greyPlastic } = materials;
   const backMesh = new THREE.MeshStandardMaterial({
     color: '#34363c',
     roughness: 0.9,
@@ -67,16 +65,16 @@ export function createChair(materials: Materials) {
     new THREE.MeshBasicMaterial({ visible: false })
   );
   touchArea.position.set(0, 0.47, 0.02);
-  seat.add(mergeStatic(upper), touchArea);
+  seat.add(upper, touchArea);
 
   const group = new THREE.Group();
   group.position.z = CHAIR.postZ;
-  group.add(mergeStatic(base), seat);
+  group.add(base, seat);
 
   return {
     group,
     seat,
     touchArea,
-    outline: createOutline(group, [blackPlastic, blackMetal, greyPlastic, backMesh]),
+    outline: createOutline(batch(group, [seat])),
   };
 }

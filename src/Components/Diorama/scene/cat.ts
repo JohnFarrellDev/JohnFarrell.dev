@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import { type Ring, type Vec3, deform, loft, mesh } from './geometry';
+import { batch } from './batch';
+import { type Ring, type Vec3, deform, joint, loft, mesh, repeat } from './geometry';
 import { createRandom, damp, smoothstep } from './math';
 import { createOutline } from './outline';
 
@@ -13,13 +14,18 @@ export function createCat() {
   group.scale.setScalar(1.16);
   const fur = new THREE.MeshStandardMaterial({ color: '#1c1817', roughness: 0.72 });
 
+  // The tail bends, so it is drawn by itself.
+  const tailFur = fur.clone();
   const body = createBody(fur);
   const head = createHead(fur);
-  const tail = createTail(fur);
+  const tail = createTail(tailFur);
   // Larger than she is, because she is small on the screen and never quite still.
   const touchArea = new THREE.Mesh(new THREE.SphereGeometry(0.24), new THREE.MeshBasicMaterial({ visible: false }));
   touchArea.position.set(0, 0.08, 0.04);
-  group.add(body, head.group, tail.beads, createPaw(fur), touchArea);
+  group.add(body, head.group, createPaw(fur), touchArea);
+  // Whiskers and eyes are left out of the outline, along with anything else that is not fur.
+  const [coat] = batch(group, [body, ...head.moving]);
+  group.add(tail.beads);
 
   const random = createRandom(31);
   let awake = 0;
@@ -34,7 +40,7 @@ export function createCat() {
   return {
     group,
     touchArea,
-    outline: createOutline(group, [fur]),
+    outline: createOutline([coat, tail.beads]),
     /** Something happened in the room, such as the light being switched on. */
     disturb(time: number) {
       wakeUntil = time + 4;
@@ -112,9 +118,6 @@ function createTufts(geometry: THREE.BufferGeometry, fur: THREE.Material) {
   const count = 620;
   const tuft = new THREE.ConeGeometry(0.0032, 0.021, 4);
   tuft.translate(0, 0.006, 0);
-  const tufts = new THREE.InstancedMesh(tuft, fur, count);
-  tufts.castShadow = false;
-  tufts.receiveShadow = true;
 
   const random = createRandom(8);
   const positions = geometry.getAttribute('position');
@@ -123,7 +126,7 @@ function createTufts(geometry: THREE.BufferGeometry, fur: THREE.Material) {
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const lie = new THREE.Vector3();
-  const matrix = new THREE.Matrix4();
+  const matrices: THREE.Matrix4[] = [];
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
 
@@ -134,9 +137,9 @@ function createTufts(geometry: THREE.BufferGeometry, fur: THREE.Material) {
     lie.set(-position.z, 0, position.x).normalize();
     lie.addScaledVector(normal, 0.32 + random() * 0.25).normalize();
     rotation.setFromUnitVectors(up, lie);
-    tufts.setMatrixAt(i, matrix.compose(position, rotation, scale.setScalar(0.7 + random() * 0.7)));
+    matrices.push(new THREE.Matrix4().compose(position, rotation, scale.setScalar(0.7 + random() * 0.7)));
   }
-  return tufts;
+  return mesh(repeat(tuft, matrices), fur, { castShadow: false });
 }
 
 function createPaw(fur: THREE.Material) {
@@ -202,12 +205,10 @@ function createHead(fur: THREE.Material) {
         castShadow: false,
       })
     );
-    const closed = mesh(new THREE.TorusGeometry(0.0085, 0.0011, 6, 14, Math.PI), eyelid, {
-      position: [side * 0.021, 0.008, 0.0425],
-      rotation: [0, side * 0.36, Math.PI],
-      scale: [1, 0.5, 1],
-      castShadow: false,
-    });
+    const closed = joint(mesh(new THREE.TorusGeometry(0.0085, 0.0011, 6, 14, Math.PI), eyelid, { castShadow: false }));
+    closed.position.set(side * 0.021, 0.008, 0.0425);
+    closed.rotation.set(0, side * 0.36, Math.PI);
+    closed.scale.set(1, 0.5, 1);
     group.add(eye, closed);
 
     for (let i = 0; i < 3; i++) {
@@ -223,6 +224,7 @@ function createHead(fur: THREE.Material) {
 
   return {
     group,
+    moving: [group, ...ears.map(({ ear }) => ear), ...eyes.flatMap(({ eye, closed }) => [eye, closed])],
     /** Closed eyes curve downwards in sleep and upwards when she is happy. */
     setEyes(openness: number, isHappy: boolean) {
       eyes.forEach(({ eye, closed }) => {
