@@ -180,6 +180,8 @@ export function createChessBoard(materials: Materials) {
   }
 
   setPieces(parsePosition(POSITION), false);
+  // Straight away, so that everything about the board exists by the time its shadows are set up.
+  meshes.place(pieces, null);
 
   return {
     group,

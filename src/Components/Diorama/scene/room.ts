@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import { type Vec3, bar, cylinder, deform, mergeStatic, mesh, roundedBox } from './geometry';
+import { batch } from './batch';
+import { type Vec3, bar, cylinder, deform, mesh, roundedBox } from './geometry';
 import { LAMP, ROOM, WINDOW } from './layout';
 import type { Materials } from './materials';
 import { createOutline } from './outline';
@@ -11,16 +12,21 @@ const { width, depth, height, wall } = ROOM;
 export function createRoom(materials: Materials) {
   const group = new THREE.Group();
   const { shell, backWall, leftWall } = createShell();
-  backWall.add(mergeStatic(createBackFixtures(materials)));
+  backWall.add(createBackFixtures(materials));
   leftWall.add(
     mesh(roundedBox(0.018, 0.1, depth, 0.006), materials.whitePaint, { position: [0.009, 0.05, depth / 2] })
   );
-  group.add(shell, createSunBlockers());
+  batch(backWall);
+  batch(leftWall);
+  group.add(backWall, leftWall);
 
   const lamp = createLamp(materials);
   group.add(lamp.group);
   return {
     group,
+    /** Everything that never moves or disappears. */
+    still: shell,
+    sunBlockers: createSunBlockers(),
     lamp,
     /** From behind a wall there should be nothing left of it, or of whatever is fixed to it. */
     hideWallsFacingAway(camera: THREE.Vector3) {
@@ -65,7 +71,6 @@ function createShell() {
   const quarter = Math.PI / 2;
   const backWall = new THREE.Group();
   const leftWall = new THREE.Group();
-  shell.add(backWall, leftWall);
   const addSheet = (w: number, h: number, position: Vec3, rotation: Vec3, material = cut, parent = shell) =>
     parent.add(mesh(new THREE.PlaneGeometry(w, h), material, { position, rotation }));
 
@@ -103,16 +108,14 @@ function createShell() {
   return { shell, backWall, leftWall };
 }
 
-/** Invisible extensions of the walls. Without them the sun would pour over the top of the open room. */
+/** Unseen extensions of the walls. Without them the sun would pour over the top of the open room. */
 function createSunBlockers() {
-  const blockers = new THREE.Group();
-  const invisible = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
-  blockers.add(
-    mesh(new THREE.BoxGeometry(12, 6, 0.02), invisible, { position: [2, height + 3, -0.05], receiveShadow: false }),
-    mesh(new THREE.BoxGeometry(6, 8, 0.02), invisible, { position: [width + 3, 4, -0.05], receiveShadow: false }),
-    mesh(new THREE.BoxGeometry(6, 8, 0.02), invisible, { position: [-3 - wall, 4, -0.05], receiveShadow: false })
-  );
-  return blockers;
+  const unseen = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  return [
+    mesh(new THREE.BoxGeometry(12, 6, 0.02), unseen, { position: [2, height + 3, -0.05] }),
+    mesh(new THREE.BoxGeometry(6, 8, 0.02), unseen, { position: [width + 3, 4, -0.05] }),
+    mesh(new THREE.BoxGeometry(6, 8, 0.02), unseen, { position: [-3 - wall, 4, -0.05] }),
+  ];
 }
 
 function createBackFixtures(materials: Materials) {
@@ -179,7 +182,7 @@ function createLamp(materials: Materials) {
     side: THREE.DoubleSide,
   });
   const bulb = new THREE.MeshStandardMaterial({ color: '#fff6e4', emissive: '#ffd9a0', emissiveIntensity: 0 });
-  const metal = materials.blackMetal.clone();
+  const metal = materials.blackMetal;
   // The light source sits inside the shade, which would otherwise shut it in.
   const inShade = (y: number, geometry: THREE.BufferGeometry, material: THREE.Material) =>
     mesh(geometry, material, { position: [0, LAMP.y + y, 0], castShadow: false });
@@ -210,7 +213,8 @@ function createLamp(materials: Materials) {
     new THREE.LatheGeometry(silhouette, 12),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  const outline = createOutline(group, [shade, metal]);
+  // The bulb is inside the shade, where it would only spoil the outline.
+  const outline = createOutline(batch(group).filter(({ material }) => material !== bulb));
   group.add(touchArea);
 
   return {

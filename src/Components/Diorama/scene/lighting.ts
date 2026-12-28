@@ -46,8 +46,6 @@ export function createLighting(scene: THREE.Scene) {
 
   scene.add(windowGlow, sky, sun, sun.target, fill, fill.target, lamp, lamp.target, lampGlow, monitorGlow);
 
-  [sun, lamp].forEach((light) => (light.shadow.needsUpdate = true));
-
   const daySky = new THREE.Color('#e9f6ff');
   const nightSky = new THREE.Color('#5f78b8');
   const noon = new THREE.Color('#fff0d2');
@@ -55,6 +53,7 @@ export function createLighting(scene: THREE.Scene) {
   const moonlight = new THREE.Color('#8fb0ff');
 
   return {
+    casters: [sun, fill, lamp],
     /** `darkness` runs from day (0) to night (1) and `lampBrightness` from off (0) to on (1). */
     update(darkness: number, sunset: number, lampBrightness: number) {
       const sunHeight = lerp(1, 0.42, smoothstep(0, 0.5, darkness));
@@ -85,9 +84,6 @@ export function createLighting(scene: THREE.Scene) {
       lamp.intensity = lampBrightness * 14;
       lampGlow.intensity = lampBrightness * 3.2;
       monitorGlow.intensity = lerp(0.12, 0.5, darkness);
-
-      // There is no need to work out the shadows of a light that is off.
-      [sun, lamp].forEach((light) => (light.shadow.autoUpdate = light.intensity > 0.01));
     },
   };
 }

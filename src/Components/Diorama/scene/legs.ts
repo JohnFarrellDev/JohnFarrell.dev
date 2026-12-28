@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { Feet, Foot, Side } from './footsteps';
-import { cylinder, loft, mergeStatic, mesh } from './geometry';
+import { cylinder, joint, loft, mesh } from './geometry';
 import { lerp } from './math';
 import type { Cloth } from './person';
 
@@ -43,18 +43,20 @@ export function getHipReach({ left, right }: Feet) {
 
 export function createLegs(cloth: Cloth) {
   const group = new THREE.Group();
-  const pelvis = mesh(
-    loft(
-      [
-        // Narrows towards the bottom so that it blends into the tops of the legs.
-        { at: [0, 0.02, 0.002], rx: 0.13, rz: 0.09 },
-        { at: [0, -0.045, 0], rx: 0.15, rz: 0.092 },
-        { at: [0, -0.1, -0.002], rx: 0.105, rz: 0.082 },
-        { at: [0, -0.165, -0.002], rx: 0.035, rz: 0.055 },
-      ],
-      { dome: 0.4 }
-    ),
-    cloth.jeans
+  const pelvis = joint(
+    mesh(
+      loft(
+        [
+          // Narrows towards the bottom so that it blends into the tops of the legs.
+          { at: [0, 0.02, 0.002], rx: 0.13, rz: 0.09 },
+          { at: [0, -0.045, 0], rx: 0.15, rz: 0.092 },
+          { at: [0, -0.1, -0.002], rx: 0.105, rz: 0.082 },
+          { at: [0, -0.165, -0.002], rx: 0.035, rz: 0.055 },
+        ],
+        { dome: 0.4 }
+      ),
+      cloth.jeans
+    )
   );
   const legs = ([-1, 1] as const).map((side) => ({ side, ...createLeg(cloth, side) }));
   group.add(pelvis, ...legs.map((leg) => leg.group));
@@ -64,6 +66,7 @@ export function createLegs(cloth: Cloth) {
 
   return {
     group,
+    moving: [pelvis, ...legs.flatMap(({ moving }) => moving)],
     update({ feet, hips, stand, feetUp }: LegsPose) {
       pelvis.position.copy(hips.position);
       pelvis.quaternion.copy(hips.quaternion);
@@ -80,28 +83,32 @@ export function createLegs(cloth: Cloth) {
 
 function createLeg({ jeans, socks, skin }: Cloth, side: Side) {
   const group = new THREE.Group();
-  const thigh = mesh(
-    loft(
-      [
-        { at: [0, 0, 0], rx: 0.085, rz: 0.086 },
-        { at: [0, -0.2, 0.002], rx: 0.081, rz: 0.08 },
-        { at: [0, -THIGH, 0], rx: 0.063, rz: 0.062 },
-      ],
-      { dome: 1 }
-    ),
-    jeans
+  const thigh = joint(
+    mesh(
+      loft(
+        [
+          { at: [0, 0, 0], rx: 0.085, rz: 0.086 },
+          { at: [0, -0.2, 0.002], rx: 0.081, rz: 0.08 },
+          { at: [0, -THIGH, 0], rx: 0.063, rz: 0.062 },
+        ],
+        { dome: 1 }
+      ),
+      jeans
+    )
   );
-  const shin = mesh(
-    loft([
-      { at: [0, 0, 0], rx: 0.062, rz: 0.061 },
-      { at: [0, -SHIN / 2, 0.004], rx: 0.058, rz: 0.06 },
-      { at: [0, -SHIN, 0], rx: 0.054, rz: 0.058 },
-    ]),
-    jeans
+  const shin = joint(
+    mesh(
+      loft([
+        { at: [0, 0, 0], rx: 0.062, rz: 0.061 },
+        { at: [0, -SHIN / 2, 0.004], rx: 0.058, rz: 0.06 },
+        { at: [0, -SHIN, 0], rx: 0.054, rz: 0.058 },
+      ]),
+      jeans
+    )
   );
-  const parts = new THREE.Group();
+  const foot = new THREE.Group();
   const outward = side * 0.008;
-  parts.add(
+  foot.add(
     mesh(cylinder(0.036, 0.036, 0.05), skin, { position: [0, -0.02, 0] }),
     mesh(
       loft(
@@ -116,7 +123,6 @@ function createLeg({ jeans, socks, skin }: Cloth, side: Side) {
       socks
     )
   );
-  const foot = mergeStatic(parts);
   foot.rotation.order = 'YXZ';
   group.add(thigh, shin, foot);
 
@@ -126,6 +132,7 @@ function createLeg({ jeans, socks, skin }: Cloth, side: Side) {
 
   return {
     group,
+    moving: [thigh, shin, foot],
     /** Two bone inverse kinematics, with the knee always bending forwards (and upwards when sitting). */
     place(hip: THREE.Vector3, ankle: THREE.Vector3, yaw: number, pitch: number) {
       direction.copy(ankle).sub(hip);
