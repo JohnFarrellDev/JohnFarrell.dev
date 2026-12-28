@@ -29,7 +29,7 @@ describe('Diorama', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    createDiorama.mockReturnValue(scene);
+    createDiorama.mockResolvedValue(scene);
     localStorage.clear();
     document.documentElement.dataset.heroTheme = 'light';
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -133,9 +133,7 @@ describe('Diorama', () => {
 
   it('should still change theme when 3D graphics are unavailable', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    createDiorama.mockImplementation(() => {
-      throw new Error('Error creating WebGL context');
-    });
+    createDiorama.mockRejectedValue(new Error('Error creating WebGL context'));
     await renderDiorama();
     await waitFor(() => expect(warn).toHaveBeenCalled());
 
@@ -145,6 +143,20 @@ describe('Diorama', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
     expect(document.documentElement.dataset.heroTheme).toBe('dark');
     warn.mockRestore();
+  });
+
+  it('should clear away a room that is finished after leaving the page', async () => {
+    let finishBuilding = () => {};
+    createDiorama.mockReturnValueOnce(new Promise((resolve) => (finishBuilding = () => resolve(scene))));
+    const { unmount } = await renderDiorama();
+    await waitFor(() => expect(createDiorama).toHaveBeenCalled());
+    unmount();
+    expect(scene.dispose).not.toHaveBeenCalled();
+
+    finishBuilding();
+
+    await waitFor(() => expect(scene.dispose).toHaveBeenCalledTimes(1));
+    expect(scene.prepare).not.toHaveBeenCalled();
   });
 
   it('should finish an interrupted change of theme and clean up when leaving the page', async () => {

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Vec3 = [number, number, number];
 
@@ -24,8 +23,20 @@ export function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, o
   return result;
 }
 
+/** Triangles share their corners here. Otherwise there would be more than four times as many to work out and to draw. */
+class SharedRoundedBoxGeometry extends RoundedBoxGeometry {
+  /** The original takes itself apart with this before moving every corner to where it belongs. */
+  override toNonIndexed() {
+    this.userData.index = this.index;
+    return this;
+  }
+}
+
 export function roundedBox(width: number, height: number, depth: number, radius = 0.01, segments = 2) {
-  return new RoundedBoxGeometry(width, height, depth, segments, Math.min(radius, width / 2, height / 2, depth / 2));
+  const smallest = Math.min(radius, width / 2, height / 2, depth / 2);
+  const box = new SharedRoundedBoxGeometry(width, height, depth, segments, smallest);
+  box.setIndex(box.userData.index);
+  return box;
 }
 
 export function cylinder(radiusTop: number, radiusBottom: number, height: number, segments = 24) {
@@ -178,8 +189,52 @@ export function joint(...children: THREE.Object3D[]) {
 
 /** The same shape many times over, for lots of little things that all move together. */
 export function repeat(geometry: THREE.BufferGeometry, matrices: THREE.Matrix4[]) {
-  const copies = matrices.map((matrix) => geometry.clone().applyMatrix4(matrix));
-  const merged = mergeGeometries(copies);
-  geometry.dispose();
-  return merged;
+  const { position, normal } = geometry.attributes;
+  const corners = Array.from(geometry.index!.array);
+  const { count } = position;
+  const positions = new Float32Array(matrices.length * count * 3);
+  const normals = new Float32Array(matrices.length * count * 3);
+  const indices: number[] = [];
+  const normalMatrix = new THREE.Matrix3();
+  matrices.forEach((matrix, index) => {
+    const start = index * count;
+    positions.set(position.array, start * 3);
+    transformPoints(positions, start, start + count, matrix);
+    normals.set(normal.array, start * 3);
+    transformNormals(normals, start, start + count, normalMatrix.getNormalMatrix(matrix));
+    corners.forEach((corner) => indices.push(corner + start));
+  });
+  const repeated = new THREE.BufferGeometry();
+  repeated.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  repeated.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  repeated.setIndex(indices);
+  return repeated;
+}
+
+/** Moves the points from `start` until `end` in a list of coordinates. */
+export function transformPoints(array: Float32Array, start: number, end: number, { elements: e }: THREE.Matrix4) {
+  for (let i = start * 3; i < end * 3; i += 3) {
+    const x = array[i];
+    const y = array[i + 1];
+    const z = array[i + 2];
+    array[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
+    array[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+    array[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+  }
+}
+
+/** The same for the directions that a surface faces, which stay one long. */
+export function transformNormals(array: Float32Array, start: number, end: number, { elements: e }: THREE.Matrix3) {
+  for (let i = start * 3; i < end * 3; i += 3) {
+    const x = array[i];
+    const y = array[i + 1];
+    const z = array[i + 2];
+    const nx = e[0] * x + e[3] * y + e[6] * z;
+    const ny = e[1] * x + e[4] * y + e[7] * z;
+    const nz = e[2] * x + e[5] * y + e[8] * z;
+    const length = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    array[i] = nx / length;
+    array[i + 1] = ny / length;
+    array[i + 2] = nz / length;
+  }
 }

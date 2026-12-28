@@ -120,6 +120,8 @@ function createInflatedMaterial(covered: number, rig: Rig | null = null) {
     vertexShader,
     fragmentShader,
     side: THREE.DoubleSide,
+    // Its two sides look the same, so there is no need to draw one after the other.
+    forceSinglePass: true,
     // Drawn last, once see-through things such as the back of the chair have been marked as covered.
     transparent: true,
     stencilWrite: true,
