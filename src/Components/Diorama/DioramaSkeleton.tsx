@@ -7,13 +7,13 @@ type Point = [number, number, number];
 type Range = [number, number];
 
 const TONES = {
-  wall: 'fill-[#d2ebef] night:fill-[#12283a]',
-  shadedWall: 'fill-[#c5e3e8] night:fill-[#0f2232]',
-  floor: 'fill-[#b9dbe1] night:fill-[#17334a]',
-  window: 'fill-[#ebfbfd] night:fill-[#0a1926]',
-  top: 'fill-[#9fcbd3] night:fill-[#2b536f]',
-  front: 'fill-[#8fbfc8] night:fill-[#234862]',
-  side: 'fill-[#7fb1bb] night:fill-[#1c3c54]',
+  wall: 'fill-[#d2ebef] dark:fill-[#12283a]',
+  shadedWall: 'fill-[#c5e3e8] dark:fill-[#0f2232]',
+  floor: 'fill-[#b9dbe1] dark:fill-[#17334a]',
+  window: 'fill-[#ebfbfd] dark:fill-[#0a1926]',
+  top: 'fill-[#9fcbd3] dark:fill-[#2b536f]',
+  front: 'fill-[#8fbfc8] dark:fill-[#234862]',
+  side: 'fill-[#7fb1bb] dark:fill-[#1c3c54]',
 };
 
 interface Shape {

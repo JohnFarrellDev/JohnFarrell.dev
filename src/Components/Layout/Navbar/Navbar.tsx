@@ -9,6 +9,8 @@ import { PageContentContainer } from '@/Components/Layout/PageContent/PageConten
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
 import { cn } from '@/Utilities/cn';
 
+import { ThemeButton } from './ThemeButton';
+
 export function Navbar({ className }: { className?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
@@ -44,7 +46,7 @@ export function Navbar({ className }: { className?: string }) {
   return (
     <PageWidthContainer
       className={cn('h-14 items-center bg-transparent md:h-20', className, {
-        'bg-white': isOpen,
+        'bg-white dark:bg-dark': isOpen,
       })}
       as="nav"
       aria-label="Main navigation"
@@ -61,6 +63,10 @@ export function Navbar({ className }: { className?: string }) {
             <Hamburger isOpen={isOpen} />
           </button>
           <Links isOpen={isOpen} />
+          <ThemeButton
+            className="max-md:order-first max-md:mr-2 md:mr-[-10px] md:ml-6"
+            onToggle={() => setIsOpen(false)}
+          />
         </div>
       </PageContentContainer>
     </PageWidthContainer>
@@ -72,14 +78,14 @@ function Hamburger({ isOpen }: { isOpen: boolean }) {
     <>
       <span
         className={cn(
-          'mb-1 block h-0.5 w-6 bg-gray-600 night:bg-white transition-transform',
+          'mb-1 block h-0.5 w-6 bg-gray-600 dark:bg-white transition-transform',
           isOpen ? 'translate-y-1.5 rotate-45' : ''
         )}
       />
-      <span className={cn('mb-1 block h-0.5 w-6 bg-gray-600 night:bg-white', isOpen ? 'opacity-0' : '')} />
+      <span className={cn('mb-1 block h-0.5 w-6 bg-gray-600 dark:bg-white', isOpen ? 'opacity-0' : '')} />
       <span
         className={cn(
-          'block h-0.5 w-6 bg-gray-600 night:bg-white transition-transform',
+          'block h-0.5 w-6 bg-gray-600 dark:bg-white transition-transform',
           isOpen ? '-translate-y-1.5 -rotate-45' : ''
         )}
       />

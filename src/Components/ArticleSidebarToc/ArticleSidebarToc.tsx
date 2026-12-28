@@ -46,8 +46,10 @@ export function ArticleSidebarToc({ content }: ArticleSidebarTocProps) {
   return (
     <nav aria-label="Table of contents" className="mt-[24px] hidden lg:block">
       <div className="sticky top-8">
-        <div className="flex items-center justify-between border-b border-gray-300">
-          <h2 className="text-sm font-semibold tracking-widest text-gray-500 uppercase">Table of Contents</h2>
+        <div className="flex items-center justify-between border-b border-gray-300 dark:border-gray-600">
+          <h2 className="text-sm font-semibold tracking-widest text-gray-500 dark:text-gray-400 uppercase">
+            Table of Contents
+          </h2>
         </div>
         <ul className="mt-3 space-y-2">
           {content.map((entry) => (
@@ -67,7 +69,9 @@ function TocItem({ entry, activeId }: { entry: TocEntry; activeId: string }) {
       <a
         href={entry.url}
         className={`block text-sm no-underline transition-colors ${
-          isActive ? 'font-semibold text-gray-900' : 'text-gray-600 hover:text-gray-900'
+          isActive
+            ? 'font-semibold text-gray-900 dark:text-white'
+            : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
         }`}
       >
         {entry.display}
@@ -81,7 +85,9 @@ function TocItem({ entry, activeId }: { entry: TocEntry; activeId: string }) {
                 <a
                   href={nested.url}
                   className={`block text-xs no-underline transition-colors ${
-                    isNestedActive ? 'font-semibold text-gray-900' : 'text-gray-600 hover:text-gray-900'
+                    isNestedActive
+                      ? 'font-semibold text-gray-900 dark:text-white'
+                      : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                   }`}
                 >
                   {nested.display}

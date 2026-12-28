@@ -7,7 +7,7 @@ export function CvBase() {
     <div>
       <div className="flex flex-col gap-2 mb-4 print:hidden">
         <div className="flex gap-2"></div>
-        <p className="text-xs text-gray-500 m-0">
+        <p className="text-xs text-gray-500 dark:text-gray-300 m-0">
           In the print dialog: uncheck <strong>Headers and footers</strong> to remove the URL and timestamp. The CV will
           also look better in chrome.
         </p>

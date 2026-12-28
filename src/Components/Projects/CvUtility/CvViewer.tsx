@@ -10,7 +10,7 @@ const sectionHeader = `text-lg print:text-[18px] font-bold m-0 p-0 mb-[4px] uppe
 
 export function CvViewer({ personalInformation, skills, employmentHistory }: CvViewerProps) {
   return (
-    <div className="bg-white border rounded p-6 print:border-0 print:p-0 print:rounded-none print:bg-white">
+    <div className="paper bg-white text-(--clr-heading) border rounded p-6 print:border-0 print:p-0 print:rounded-none print:bg-white">
       <div className="flex flex-col gap-y-[20px]">
         <CvHeader {...personalInformation} />
         <Skills skills={skills} />

@@ -3,14 +3,14 @@ import { SocialLinks } from '@/Components/SocialLinks/SocialLinks';
 
 export function Hero() {
   return (
-    <header className="hero-themed bg-primary-100 night:bg-night relative h-[calc(100svh-var(--spacing)*14)] min-h-[620px] md:h-[calc(100svh-var(--spacing)*20)]">
+    <header className="hero-colours bg-primary-100 dark:bg-dark relative h-[calc(100svh-var(--spacing)*14)] min-h-[620px] md:h-[calc(100svh-var(--spacing)*20)]">
       <Diorama
         intro={
           <>
-            <h1 className="night:text-white pointer-events-auto mx-auto w-fit cursor-text text-5xl font-bold min-[900px]:text-6xl min-[1800px]:mx-0 min-[1800px]:max-w-[6em]">
+            <h1 className="dark:text-white pointer-events-auto mx-auto w-fit cursor-text text-5xl font-bold min-[900px]:text-6xl min-[1800px]:mx-0 min-[1800px]:max-w-[6em]">
               Hello, I'm John
             </h1>
-            <h2 className="night:text-gray-300 pointer-events-auto mx-auto mb-0 w-fit cursor-text text-base text-balance text-gray-700 min-[900px]:text-lg min-[1800px]:mx-0 min-[1800px]:max-w-[14em] min-[1800px]:leading-snug">
+            <h2 className="dark:text-gray-300 pointer-events-auto mx-auto mb-0 w-fit cursor-text text-base text-balance text-gray-700 min-[900px]:text-lg min-[1800px]:mx-0 min-[1800px]:max-w-[14em] min-[1800px]:leading-snug">
               I'm a software developer with a focus on the web
             </h2>
           </>
@@ -25,7 +25,7 @@ export function Hero() {
             >
               Book a Chat
             </a>
-            <SocialLinks className="pointer-events-auto mt-0 gap-4" styleLinks="night:text-white" />
+            <SocialLinks className="pointer-events-auto mt-0 gap-4" />
           </div>
         }
       />

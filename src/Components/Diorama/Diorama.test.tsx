@@ -31,7 +31,7 @@ describe('Diorama', () => {
     vi.clearAllMocks();
     createDiorama.mockResolvedValue(scene);
     localStorage.clear();
-    document.documentElement.dataset.heroTheme = 'light';
+    document.documentElement.dataset.theme = 'light';
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     vi.stubGlobal('ResizeObserver', FakeObserver);
@@ -51,10 +51,10 @@ describe('Diorama', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
     expect(screen.getByRole('switch')).toBeChecked();
     expect(scene.setTheme).toHaveBeenCalledWith('dark');
-    expect(document.documentElement.dataset.heroTheme).toBe('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
 
     createDiorama.mock.calls[0][1].onThemeShown('dark');
-    expect(document.documentElement.dataset.heroTheme).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('should move and reset the camera from the buttons', async () => {
@@ -86,6 +86,7 @@ describe('Diorama', () => {
     await renderDiorama();
     await screen.findByRole('group', { name: 'Camera' });
     const { onThemeToggled } = createDiorama.mock.calls[0][1];
+    scene.setTheme.mockClear();
 
     act(onThemeToggled);
     expect(screen.getByRole('switch')).toBeChecked();
@@ -141,7 +142,7 @@ describe('Diorama', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByTestId('diorama-skeleton')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
-    expect(document.documentElement.dataset.heroTheme).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
     warn.mockRestore();
   });
 
@@ -166,6 +167,6 @@ describe('Diorama', () => {
     unmount();
 
     expect(scene.dispose).toHaveBeenCalledTimes(1);
-    expect(document.documentElement.dataset.heroTheme).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });
