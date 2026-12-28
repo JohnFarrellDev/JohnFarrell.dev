@@ -362,6 +362,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('click', onClick);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
   if (reducedMotion) INPUTS.forEach((input) => window.addEventListener(input, keepDrawing, { passive: true }));
 
   /** Where the camera is heading, or where it is if it is not being taken anywhere. */
@@ -507,11 +508,20 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
     return wantedTheme !== shownTheme || match.isPlaying() || !isAtDesk || routine.isStroking() || cameraGoal !== null;
   }
 
+  /** Waking a computer up can make its graphics card forget everything. three.js only sends what is not drawn there. */
+  function onContextRestored() {
+    scene.environment = environment.draw();
+    screen.redraw();
+    shadows.reset();
+    keepDrawing();
+  }
+
   function onFrame(now: number) {
     if (!isRunning) return;
     const elapsed = (now - previousFrame) / 1000;
     previousFrame = now;
     frameRequest = requestAnimationFrame(onFrame);
+    if (renderer.getContext().isContextLost()) return;
     if (reducedMotion && now > drawUntil && !isAnythingHappening()) return;
     watchFrameRate(elapsed);
     render(Math.min(elapsed, 0.1));
@@ -615,6 +625,7 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('click', onClick);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       INPUTS.forEach((input) => window.removeEventListener(input, keepDrawing));
       purr.dispose();
       controls.dispose();
