@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { transformNormals, transformPoints } from './geometry';
+import { glsl } from './glsl';
 
 /** Where the triangles that cast shadows are in the index of a batch, by which of their sides cast them. */
 export interface Casters {
@@ -28,12 +29,12 @@ export interface BatchPiece {
   isBack: boolean;
 }
 
-const RIG_DECLARATIONS = /* glsl */ `
+const RIG_DECLARATIONS = glsl`
   attribute float part;
   uniform highp sampler2D uPose;
 `;
 /** Backs have their part stored as a negative number, starting from -1. */
-const RIG_ROWS = /* glsl */ `
+const RIG_ROWS = glsl`
   float facing = part < 0.0 ? -1.0 : 1.0;
   int partRow = int(part < 0.0 ? -part - 1.0 : part);
   vec4 rowX = texelFetch(uPose, ivec2(0, partRow), 0);
@@ -41,14 +42,14 @@ const RIG_ROWS = /* glsl */ `
   vec4 rowZ = texelFetch(uPose, ivec2(2, partRow), 0);
 `;
 /** Cross products give the inverse transpose, give or take its length, so squashed parts are still lit correctly. */
-const RIG_NORMAL = /* glsl */ `
+const RIG_NORMAL = glsl`
   objectNormal = vec3(
     dot(cross(rowY.xyz, rowZ.xyz), objectNormal),
     dot(cross(rowZ.xyz, rowX.xyz), objectNormal),
     dot(cross(rowX.xyz, rowY.xyz), objectNormal)
   );
 `;
-const RIG_POSITION = /* glsl */ `
+const RIG_POSITION = glsl`
   transformed = vec3(dot(rowX, vec4(transformed, 1.0)), dot(rowY, vec4(transformed, 1.0)), dot(rowZ, vec4(transformed, 1.0)));
 `;
 /** The same for shaders of our own. Expects `transformed` and `objectNormal` to have been declared. */
