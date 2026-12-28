@@ -44,12 +44,17 @@ describe('Diorama', () => {
     return render(<Diorama />);
   }
 
+  /** What the button in the navbar does. */
+  async function toggleTheme() {
+    const theme = await import('@/Utilities/theme');
+    theme.toggleTheme();
+  }
+
   it('should wait for the remote to be pressed before changing the page', async () => {
     await renderDiorama();
     await screen.findByRole('group', { name: 'Camera' });
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
-    expect(screen.getByRole('switch')).toBeChecked();
+    await toggleTheme();
     expect(scene.setTheme).toHaveBeenCalledWith('dark');
     expect(document.documentElement.dataset.theme).toBe('light');
 
@@ -88,10 +93,8 @@ describe('Diorama', () => {
     const { onThemeToggled } = createDiorama.mock.calls[0][1];
     scene.setTheme.mockClear();
 
-    act(onThemeToggled);
-    expect(screen.getByRole('switch')).toBeChecked();
-    act(onThemeToggled);
-    expect(screen.getByRole('switch')).not.toBeChecked();
+    onThemeToggled();
+    onThemeToggled();
     expect(scene.setTheme.mock.calls).toEqual([['dark'], ['light']]);
   });
 
@@ -141,7 +144,7 @@ describe('Diorama', () => {
     expect(screen.queryByRole('group', { name: 'Camera' })).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByTestId('diorama-skeleton')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    await toggleTheme();
     expect(document.documentElement.dataset.theme).toBe('dark');
     warn.mockRestore();
   });
@@ -163,7 +166,7 @@ describe('Diorama', () => {
   it('should finish an interrupted change of theme and clean up when leaving the page', async () => {
     const { unmount } = await renderDiorama();
     await screen.findByRole('group', { name: 'Camera' });
-    await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    await toggleTheme();
     unmount();
 
     expect(scene.dispose).toHaveBeenCalledTimes(1);
