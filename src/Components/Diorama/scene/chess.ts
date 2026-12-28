@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
+import { batch } from './batch';
 import { BOARD_SIZE, createChessBoard } from './chessBoard';
-import { bar, mergeStatic, mesh, roundedBox } from './geometry';
+import { bar, mesh, roundedBox } from './geometry';
 import { CHESS_CHAIR, CHESS_TABLE } from './layout';
 import type { Materials } from './materials';
 import { createOutline } from './outline';
@@ -11,10 +12,9 @@ const SURFACE = 0.0225;
 
 /** The table, the board on it and the chair beside it, which light up together because they all start a game. */
 export function createChess(shared: Materials) {
-  // Its own copies, because the outline marks everything that shares a material with it.
+  const { blackMetal: metal, blackPlastic: plastic } = shared;
+  // Its own copy, because the outline marks everything that shares a material with it.
   const wood = shared.acacia.clone();
-  const metal = shared.blackMetal.clone();
-  const plastic = shared.blackPlastic.clone();
   const surface = new THREE.MeshStandardMaterial({ map: createChessboardTexture(), roughness: 0.6 });
 
   const table = new THREE.Group();
@@ -24,8 +24,7 @@ export function createChess(shared: Materials) {
   board.group.position.y = CHESS_TABLE.height + SURFACE + 0.0005;
   // White sits on the open side of the table and black has his back to the wall.
   board.group.rotation.y = Math.PI / 2;
-  const boardBase = createBoardBase(plastic, surface);
-  table.add(mergeStatic(createTable(wood, metal)), mergeStatic(boardBase), board.group);
+  table.add(createTable(wood, metal), createBoardBase(plastic, surface));
 
   const chair = createWoodenChair(wood, metal);
   chair.position.set(CHESS_CHAIR.x, 0, CHESS_CHAIR.z);
@@ -41,12 +40,14 @@ export function createChess(shared: Materials) {
 
   const group = new THREE.Group();
   group.add(table, chair);
+  const outline = createOutline(batch(group, [chair]));
+  table.add(board.group);
 
   return {
     group,
     board,
     touchAreas: [tableArea, chairArea],
-    outline: createOutline(group, [wood, metal, plastic, surface]),
+    outline,
     /** 0 = waiting to be sat on, 1 = pulled in to the table. */
     setChair(pulledIn: number) {
       chair.position.x = CHESS_CHAIR.x + CHESS_CHAIR.pullsIn * pulledIn;
@@ -112,7 +113,5 @@ function createWoodenChair(wood: THREE.Material, metal: THREE.Material) {
     mesh(bar([-0.18, seat - 0.03, -0.165], [0.18, seat - 0.03, -0.165], 0.009), metal),
     mesh(bar([-0.18, seat - 0.03, 0.18], [0.18, seat - 0.03, 0.18], 0.009), metal)
   );
-  const chair = new THREE.Group();
-  chair.add(mergeStatic(parts));
-  return chair;
+  return parts;
 }

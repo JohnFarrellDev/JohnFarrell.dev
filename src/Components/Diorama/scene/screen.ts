@@ -30,12 +30,30 @@ const TONES: Record<string, { page: string; card: string; accent: string }> = {
 
 const FILES = ['src', '  Avatar.tsx', '  Button.tsx', '  CatCard.tsx', '  Card.tsx', '  trixie.png', 'package.json'];
 
-/** Draws the code editor and the frontend it is changing, and decides when the next key is pressed. */
-export function createScreen() {
+/** The parts of the screen that change by themselves, so that the rest does not have to be sent to the graphics card. */
+const LINE = { x: 196, width: EDITOR_WIDTH - 196, height: LINE_HEIGHT + 1 };
+const STATUS = { x: 690, y: HEIGHT - 26, width: EDITOR_WIDTH - 690, height: 26 };
+const PREVIEW = { x: EDITOR_WIDTH + 4, y: 50, width: WIDTH - EDITOR_WIDTH - 4, height: HEIGHT - 50 };
+
+/** Where the preview is on the screen, from 0 to 1. It is lit up by `flash` whenever something is saved. */
+export const PREVIEW_AREA = {
+  left: PREVIEW.x / WIDTH,
+  right: 1,
+  top: PREVIEW.y / HEIGHT,
+  bottom: 1,
+};
+
+function createCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
-  const context = canvas.getContext('2d')!;
+  canvas.width = width;
+  canvas.height = height;
+  // Everything drawn here is copied straight out again.
+  return { canvas, context: canvas.getContext('2d', { willReadFrequently: true })! };
+}
+
+/** Draws the code editor and the frontend it is changing, and decides when the next key is pressed. */
+export function createScreen(renderer: THREE.WebGLRenderer) {
+  const { canvas, context } = createCanvas(WIDTH, HEIGHT);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -43,46 +61,71 @@ export function createScreen() {
   const state = createEditorState();
   let untilNextKey = 1;
   let caretVisible = true;
-  let saveFlash = 0;
+  let flash = 0;
 
-  function draw() {
-    drawEditor(context, state.lines, state.cursor, caretVisible);
-    drawBrowser(context, state.preview, saveFlash);
-    texture.needsUpdate = true;
+  drawEditor(context, state.lines, state.cursor, caretVisible);
+  drawBrowser(context, state.preview);
+
+  function createPatch(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
+    const patch = createCanvas(width, height);
+    const source = new THREE.CanvasTexture(patch.canvas);
+    /** Draws what belongs at this part of the screen over what was there before. */
+    return (x: number, y: number, isLast: boolean) => {
+      patch.context.setTransform(1, 0, 0, 1, -x, -y);
+      draw(patch.context);
+      // The smaller copies of the picture only have to be made once everything is in place.
+      texture.generateMipmaps = isLast;
+      renderer.copyTextureToTexture(source, texture, null, new THREE.Vector2(x, HEIGHT - y - height));
+      texture.generateMipmaps = true;
+    };
   }
-  draw();
+
+  const redrawStatus = createPatch(STATUS.width, STATUS.height, (patch) => drawStatusBar(patch, state.cursor));
+  const redrawPreview = createPatch(PREVIEW.width, PREVIEW.height, (patch) => drawBrowser(patch, state.preview));
+  let lineToDraw = 0;
+  const redrawLine = createPatch(LINE.width, LINE.height, (patch) => {
+    patch.fillStyle = '#0b1a2b';
+    patch.fillRect(LINE.x, 0, LINE.width, HEIGHT);
+    drawCode(patch, state.lines, state.cursor, caretVisible, lineToDraw - 1, lineToDraw + 1);
+  });
+
+  function redrawCode(line: number, isLast: boolean) {
+    lineToDraw = line;
+    redrawLine(LINE.x, Math.floor(CODE_TOP + (line - 0.5) * LINE_HEIGHT), isLast);
+  }
 
   return {
     texture,
+    /** How brightly the preview is lit up after being saved. */
+    getFlash: () => flash * 0.55,
     /** Returns whether a key was pressed this frame and whether John is mid-flow or pausing to look. */
     update(time: number, delta: number, isAtKeyboard: boolean) {
       let pressed = false;
-      let needsDraw = false;
 
       if (isAtKeyboard) untilNextKey -= delta;
       const isPausing = untilNextKey > 0.35;
+      const blink = time % 1.06 < 0.53 || !isPausing;
+      const hasBlinked = blink !== caretVisible;
+      caretVisible = blink;
 
       if (untilNextKey <= 0) {
+        const { line } = state.cursor;
         const keystroke = pressKey(state);
         pressed = true;
-        needsDraw = true;
         untilNextKey = keystroke === 'delete' ? 0.055 : 0.07 + Math.random() * 0.11;
         if (keystroke === 'save') {
-          saveFlash = 1;
+          flash = 1;
           untilNextKey = 1.9;
+          redrawPreview(PREVIEW.x, PREVIEW.y, false);
         }
+        if (line !== state.cursor.line) redrawCode(line, false);
+        redrawStatus(STATUS.x, STATUS.y, false);
+        redrawCode(state.cursor.line, true);
+      } else if (hasBlinked) {
+        redrawCode(state.cursor.line, true);
       }
 
-      const blink = time % 1.06 < 0.53 || !isPausing;
-      if (blink !== caretVisible) {
-        caretVisible = blink;
-        needsDraw = true;
-      }
-      if (saveFlash > 0) {
-        saveFlash = Math.max(0, saveFlash - delta * 1.6);
-        needsDraw = true;
-      }
-      if (needsDraw) draw();
+      if (flash > 0) flash = Math.max(0, flash - delta * 1.6);
       return { pressed, isPausing: isPausing || !isAtKeyboard };
     },
   };
@@ -103,15 +146,12 @@ function drawEditor(
   context.fillRect(196, 0, 190, 50);
   context.fillStyle = '#2caeba';
   context.fillRect(196, 0, 190, 3);
-  context.fillRect(0, HEIGHT - 26, EDITOR_WIDTH, 26);
+  drawStatusBar(context, cursor);
 
   context.textBaseline = 'middle';
   context.font = `18px ${UI_FONT}`;
   context.fillStyle = '#d6deeb';
   context.fillText('CatCard.tsx', 222, 27);
-  context.fillStyle = '#04252a';
-  context.font = `15px ${UI_FONT}`;
-  context.fillText(`Ln ${cursor.line + 1}, Col ${cursor.column + 1}    TypeScript JSX`, 700, HEIGHT - 12);
 
   FILES.forEach((file, index) => {
     const y = 74 + index * 30;
@@ -124,12 +164,35 @@ function drawEditor(
     context.fillText(file.trim(), file.startsWith(' ') ? 42 : 20, y);
   });
 
+  drawCode(context, lines, cursor, caretVisible, 0, lines.length - 1);
+}
+
+function drawStatusBar(context: CanvasRenderingContext2D, cursor: { line: number; column: number }) {
+  context.fillStyle = '#2caeba';
+  context.fillRect(0, HEIGHT - 26, EDITOR_WIDTH, 26);
+  context.textBaseline = 'middle';
+  context.fillStyle = '#04252a';
+  context.font = `15px ${UI_FONT}`;
+  context.fillText(`Ln ${cursor.line + 1}, Col ${cursor.column + 1}    TypeScript JSX`, 700, HEIGHT - 12);
+}
+
+/** Draws some of the lines of code, on top of a background that is already there. */
+function drawCode(
+  context: CanvasRenderingContext2D,
+  lines: string[],
+  cursor: { line: number; column: number },
+  caretVisible: boolean,
+  first: number,
+  last: number
+) {
+  context.textBaseline = 'middle';
   context.font = CODE_FONT;
   const characterWidth = context.measureText('M').width;
   context.fillStyle = '#12273c';
   context.fillRect(196, CODE_TOP + cursor.line * LINE_HEIGHT - LINE_HEIGHT / 2, EDITOR_WIDTH - 196, LINE_HEIGHT);
 
   lines.forEach((line, index) => {
+    if (index < first || index > last) return;
     const y = CODE_TOP + index * LINE_HEIGHT;
     context.fillStyle = index === cursor.line ? '#c5e4fd' : '#425a72';
     context.textAlign = 'right';
@@ -150,11 +213,12 @@ function drawEditor(
   }
 }
 
-function drawBrowser(context: CanvasRenderingContext2D, preview: Preview, saveFlash: number) {
+function drawBrowser(context: CanvasRenderingContext2D, preview: Preview) {
   const left = EDITOR_WIDTH + 4;
   const width = WIDTH - left;
   const centre = left + width / 2;
   const tone = TONES[preview.tone] ?? TONES.slate;
+  context.textBaseline = 'middle';
 
   context.fillStyle = '#000000';
   context.fillRect(EDITOR_WIDTH, 0, 4, HEIGHT);
@@ -205,11 +269,6 @@ function drawBrowser(context: CanvasRenderingContext2D, preview: Preview, saveFl
   context.font = `bold 25px ${UI_FONT}`;
   context.fillText(preview.button, centre, cardTop + 436);
   context.textAlign = 'left';
-
-  if (saveFlash > 0) {
-    context.fillStyle = `rgba(255, 255, 255, ${saveFlash * 0.55})`;
-    context.fillRect(left, 50, width, HEIGHT - 50);
-  }
 }
 
 function drawCatPortrait(context: CanvasRenderingContext2D, x: number, y: number, background: string) {

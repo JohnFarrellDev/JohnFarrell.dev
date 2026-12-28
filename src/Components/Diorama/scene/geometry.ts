@@ -169,46 +169,17 @@ export function deform(geometry: THREE.BufferGeometry, move: (point: THREE.Vecto
   return geometry;
 }
 
-/**
- * Collapses furniture that never moves into one mesh per material, which keeps draw calls low given
- * that everything is also rendered into the shadow maps.
- */
-export function mergeStatic(group: THREE.Group) {
-  group.updateMatrixWorld(true);
-  const toGroup = group.matrixWorld.clone().invert();
-  const batches: { source: THREE.Mesh; geometries: THREE.BufferGeometry[] }[] = [];
-  const kept: THREE.Object3D[] = [];
+/** Something that can be posed, and everything that goes along with it. */
+export function joint(...children: THREE.Object3D[]) {
+  const group = new THREE.Group();
+  group.add(...children);
+  return group;
+}
 
-  group.traverse((object) => {
-    if (object instanceof THREE.InstancedMesh || !(object instanceof THREE.Mesh)) {
-      if (object instanceof THREE.InstancedMesh) kept.push(object);
-      return;
-    }
-    const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
-    Object.keys(geometry.attributes).forEach((name) => {
-      if (!['position', 'normal', 'uv'].includes(name)) geometry.deleteAttribute(name);
-    });
-    geometry.clearGroups();
-    geometry.applyMatrix4(object.matrixWorld.clone().premultiply(toGroup));
-    object.geometry.dispose();
-
-    const batch = batches.find(
-      ({ source }) =>
-        source.material === object.material &&
-        source.castShadow === object.castShadow &&
-        source.receiveShadow === object.receiveShadow
-    );
-    if (batch) batch.geometries.push(geometry);
-    else batches.push({ source: object, geometries: [geometry] });
-  });
-
-  const merged = new THREE.Group();
-  batches.forEach(({ source, geometries }) => {
-    const { castShadow, receiveShadow } = source;
-    merged.add(mesh(mergeGeometries(geometries), source.material as THREE.Material, { castShadow, receiveShadow }));
-    geometries.forEach((geometry) => geometry.dispose());
-  });
-  kept.forEach((object) => merged.attach(object));
-  merged.applyMatrix4(group.matrix);
+/** The same shape many times over, for lots of little things that all move together. */
+export function repeat(geometry: THREE.BufferGeometry, matrices: THREE.Matrix4[]) {
+  const copies = matrices.map((matrix) => geometry.clone().applyMatrix4(matrix));
+  const merged = mergeGeometries(copies);
+  geometry.dispose();
   return merged;
 }

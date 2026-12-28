@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
+import { batch, createBatchedMesh, createMaterial, createRig, joinPieces } from './batch';
 import type { Piece, PieceType } from './chessPosition';
-import { cylinder, mergeStatic, mesh, roundedBox } from './geometry';
+import { cylinder, mesh, roundedBox } from './geometry';
 import type { Materials } from './materials';
-import { createInstanceOutline } from './outline';
+import { createPieceOutline } from './outline';
 
 /** Half silhouettes as [radius, height] pairs in squares, spun into shape on the lathe. */
 const PROFILES: Record<PieceType, [number, number][]> = {
@@ -83,9 +84,8 @@ const PROFILES: Record<PieceType, [number, number][]> = {
 /** How tall each piece is, in squares. */
 export const HEIGHTS: Record<PieceType, number> = { p: 1.14, r: 1.44, n: 1.62, b: 1.72, q: 1.94, k: 2.28 };
 
-const TYPES: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
-/** Every pawn could be promoted, so allow for that many more of everything. */
-const MOST_OF_A_KIND = 10;
+/** Captured pieces stay on the table, so there are never more than there were at the start. */
+const MOST_PIECES = 32;
 const KNIGHT_TURN = 0.95;
 
 interface DrawnPiece extends Pick<Piece, 'type' | 'colour'> {
@@ -93,28 +93,53 @@ interface DrawnPiece extends Pick<Piece, 'type' | 'colour'> {
   scale: number;
 }
 
-/** One instanced mesh for each kind of piece, so that a full board costs twelve draw calls rather than sixty four. */
+/** Draws every piece together, each standing wherever it has got to. */
 export function createPieceMeshes({ lightWood, darkWood }: Materials) {
   const group = new THREE.Group();
-  const outline = createInstanceOutline();
-  group.add(outline.group);
-  const meshes = new Map<string, THREE.InstancedMesh>();
-  (['white', 'black'] as const).forEach((colour) =>
-    TYPES.forEach((type) => {
-      const [shape] = mergeStatic(createPiece(type, colour === 'white' ? lightWood : darkWood))
-        .children as THREE.Mesh[];
-      const instances = new THREE.InstancedMesh(shape.geometry, shape.material, MOST_OF_A_KIND);
-      instances.castShadow = true;
-      instances.receiveShadow = true;
-      // They are spread over a board that is nearly always in view, and move too often to keep measuring.
-      instances.frustumCulled = false;
-      instances.count = 0;
-      meshes.set(colour + type, instances);
-      group.add(instances);
-    })
-  );
+  const outline = createPieceOutline();
+  const shapes = {} as Record<PieceType, THREE.BufferGeometry>;
+  (Object.keys(PROFILES) as PieceType[]).forEach((type) => {
+    [{ geometry: shapes[type] }] = batch(createPiece(type, lightWood));
+  });
 
-  const matrix = new THREE.Matrix4();
+  const spots = Array.from({ length: MOST_PIECES }, () => {
+    const spot = new THREE.Object3D();
+    spot.matrixAutoUpdate = false;
+    return spot;
+  });
+  const rig = createRig([group, ...spots]);
+  const unused = { start: 0, count: 0 };
+  const set = createBatchedMesh(
+    new THREE.BufferGeometry(),
+    createMaterial(lightWood, 'paint', rig),
+    { back: unused, both: unused },
+    rig
+  );
+  set.receiveShadow = true;
+  group.add(outline.group, ...spots, set);
+  /** Which pieces the shared geometry has been made for. It only changes with a new game or a promotion. */
+  let made = '';
+
+  function make(pieces: DrawnPiece[]) {
+    const needed = pieces.map(({ type, colour }) => colour + type).join();
+    if (needed === made) return;
+    made = needed;
+    const { geometry, casters } = joinPieces(
+      pieces.map(({ type, colour }, index) => ({
+        geometry: shapes[type],
+        matrix: new THREE.Matrix4(),
+        material: colour === 'white' ? lightWood : darkWood,
+        part: index + 1,
+        shadow: 'back',
+      })),
+      'paint',
+      true
+    );
+    set.geometry.dispose();
+    set.geometry = geometry;
+    set.userData.casters = casters;
+  }
+
   const size = new THREE.Vector3();
   const upright = new THREE.Vector3(0, 1, 0);
   const turn = new THREE.Quaternion();
@@ -122,19 +147,22 @@ export function createPieceMeshes({ lightWood, darkWood }: Materials) {
   return {
     group,
     resize: outline.resize,
-    /** Draws every piece where it is now, with an outline around one of them. */
+    /** Moves every piece to where it is now, with an outline around one of them. */
     place<T extends DrawnPiece>(pieces: T[], outlined: T | null) {
+      make(pieces);
       outline.hide();
-      meshes.forEach((instances) => (instances.count = 0));
-      pieces.forEach((piece) => {
+      pieces.forEach((piece, index) => {
         const { type, colour, position, scale } = piece;
-        const instances = meshes.get(colour + type)!;
+        const { matrix } = spots[index];
         // Knights look across the board, but turned enough to be recognised from behind and above.
         turn.setFromAxisAngle(upright, (colour === 'white' ? 0 : Math.PI) + (type === 'n' ? KNIGHT_TURN : 0));
-        instances.setMatrixAt(instances.count++, matrix.compose(position, turn, size.setScalar(scale)));
-        if (piece === outlined) outline.show(instances, instances.count - 1);
+        matrix.compose(position, turn, size.setScalar(scale));
+        spots[index].matrixWorldNeedsUpdate = true;
+        if (piece === outlined) outline.show(shapes[type], matrix);
       });
-      meshes.forEach((instances) => (instances.instanceMatrix.needsUpdate = true));
+    },
+    dispose() {
+      Object.values(shapes).forEach((shape) => shape.dispose());
     },
   };
 }

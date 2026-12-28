@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { batch } from './batch';
 import { AIM_YAW, type BodyPose, FACING_LAMP } from './bodyTimeline';
 import { createChair } from './chair';
 import type { BoardHand } from './chessBoard';
 import { type Foot, type Side, findBody } from './footsteps';
-import { type Vec3, bar, cylinder, deform, loft, mergeStatic, mesh, roundedBox } from './geometry';
+import { type Vec3, bar, cylinder, deform, joint, loft, mesh, roundedBox } from './geometry';
 import { CHAIR, LAMP, REMOTE, TRIXIE } from './layout';
 import { createLegs, getHipReach } from './legs';
 import type { Materials } from './materials';
@@ -72,6 +73,7 @@ export function createPerson(materials: Materials) {
   const left = createArm(cloth, -1);
   const right = createArm(cloth, 1);
   body.add(left.group, right.group);
+  batch(body, [torso, ...head.moving, ...left.moving, ...right.moving, ...legs.moving]);
 
   const remote = createRemote(materials);
   group.add(remote.group);
@@ -433,9 +435,7 @@ function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials
     mesh(roundedBox(0.23, 0.13, 0.02, 0.01), hoodie, { position: [0, 0.1, -0.115] }),
     mesh(roundedBox(0.03, 0.016, 0.004, 0.001), whitePaint, { position: [0.1, 0.03, -0.122] })
   );
-  const merged = new THREE.Group();
-  merged.add(mergeStatic(torso));
-  return merged;
+  return torso;
 }
 
 /** Turns a point on a unit sphere into a point on a head that is facing -z. */
@@ -488,7 +488,7 @@ function createHead(skin: THREE.MeshStandardMaterial, { ebony, whitePaint }: Mat
     ),
     mesh(bar([-0.016, -0.05, -0.0838], [0.016, -0.05, -0.0838], 0.0042), lips)
   );
-  group.add(mergeStatic(features));
+  group.add(features);
 
   const eyes = new THREE.Group();
   [-1, 1].forEach((side) =>
@@ -510,6 +510,7 @@ function createHead(skin: THREE.MeshStandardMaterial, { ebony, whitePaint }: Mat
 
   return {
     group,
+    moving: [group, eyes],
     setBlink(amount: number) {
       eyes.scale.y = 1 - amount * 0.92;
     },
@@ -592,14 +593,12 @@ function createHair() {
 
 function createRemote(materials: Materials) {
   const group = new THREE.Group();
-  // Its own copies, because the outline marks everything that shares a material with it.
-  const whitePaint = materials.whitePaint.clone();
-  const greyPlastic = materials.greyPlastic.clone();
-  const redPlastic = materials.redPlastic.clone();
+  const { whitePaint, greyPlastic, redPlastic } = materials;
   // Much larger than the remote, which is only a few pixels across.
   const touchArea = new THREE.Mesh(new THREE.SphereGeometry(0.11), new THREE.MeshBasicMaterial({ visible: false }));
-  const light = new THREE.MeshBasicMaterial({ color: '#3a1512' });
-  const button = mesh(cylinder(0.009, 0.009, 0.006, 18), redPlastic, { position: [0, 0.009, -0.03] });
+  const light = new THREE.MeshBasicMaterial({ color: '#3a1512', userData: { changes: true } });
+  const button = joint(mesh(cylinder(0.009, 0.009, 0.006, 18), redPlastic));
+  button.position.set(0, 0.009, -0.03);
   group.add(
     mesh(roundedBox(0.042, 0.016, 0.13, 0.007, 3), whitePaint),
     button,
@@ -615,7 +614,7 @@ function createRemote(materials: Materials) {
       );
     }
   }
-  const outline = createOutline(group, [whitePaint, greyPlastic, redPlastic]);
+  const outline = createOutline(batch(group, [button]).filter(({ material }) => material !== light));
   group.add(touchArea);
   return {
     group,
@@ -630,13 +629,15 @@ function createRemote(materials: Materials) {
 
 function createArm({ hoodie, ribbing, skin }: Cloth, side: 1 | -1) {
   const group = new THREE.Group();
-  const upper = mesh(
-    loft([
-      { at: [0, 0.012, 0], rx: 0.071, rz: 0.076 },
-      { at: [0, -UPPER_ARM * 0.5, 0], rx: 0.061 },
-      { at: [0, -UPPER_ARM, 0], rx: 0.055 },
-    ]),
-    hoodie
+  const upper = joint(
+    mesh(
+      loft([
+        { at: [0, 0.012, 0], rx: 0.071, rz: 0.076 },
+        { at: [0, -UPPER_ARM * 0.5, 0], rx: 0.061 },
+        { at: [0, -UPPER_ARM, 0], rx: 0.055 },
+      ]),
+      hoodie
+    )
   );
   const lower = new THREE.Group();
   lower.add(
@@ -701,6 +702,7 @@ function createArm({ hoodie, ribbing, skin }: Cloth, side: 1 | -1) {
 
   return {
     group,
+    moving: [upper, lower, hand, thumb, ...fingers.flatMap(({ finger, tip }) => [finger, tip])],
     hand,
     /** Which way the elbow points. */
     pole,
