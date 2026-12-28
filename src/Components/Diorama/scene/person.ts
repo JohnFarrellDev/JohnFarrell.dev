@@ -25,7 +25,11 @@ const FOREARM = 0.25;
 const HEAD_SCALE = 1.14;
 
 const REMOTE_ON_DESK = new THREE.Vector3(REMOTE.x - CHAIR.x, REMOTE.y, REMOTE.z - CHAIR.z);
-const REACH_WRIST = REMOTE_ON_DESK.clone().add(new THREE.Vector3(-0.03, 0.045, 0.075));
+/** How the remote lies on the desk, and so how his hand has to be turned to pick it up. */
+const REMOTE_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.18);
+/** Where the remote is in his hand: under the palm and to the thumb's side, with the red button beneath his thumb. */
+const REMOTE_IN_HAND = new THREE.Vector3(-0.045, -0.025, -0.048);
+const REACH_WRIST = REMOTE_ON_DESK.clone().sub(REMOTE_IN_HAND.clone().applyQuaternion(REMOTE_TURN));
 /** Trixie's back, relative to the chair. Off to one side so that his arm passes beside her head. */
 const TRIXIE_BACK = new THREE.Vector3(TRIXIE.x - 0.05 - CHAIR.x, TRIXIE.y + 0.2, TRIXIE.z - CHAIR.z);
 /** The way to the lamp from his shoulder, once he has turned to face it. */
@@ -75,11 +79,10 @@ export function createPerson(materials: Materials) {
   const random = createRandom(4);
   const wrist = new THREE.Vector3();
   const handRotation = new THREE.Quaternion();
+  /** Palm down, just as he picked it up. */
   const aimRotation = new THREE.Quaternion().setFromRotationMatrix(
     new THREE.Matrix4().lookAt(new THREE.Vector3(), TO_LAMP, new THREE.Vector3(0, 1, 0))
   );
-  // Roll the palm inwards so the thumb ends up on top of the remote.
-  aimRotation.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 2.1));
   const aimWrist = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
   let typing = 1;
@@ -337,33 +340,29 @@ export function createPerson(materials: Materials) {
       wrist.lerp(REACH_WRIST, reach);
       wrist.y += Math.sin(Math.min(1, reach) * Math.PI) * 0.04;
       wrist.lerp(aimAtLamp(), raise);
-      handRotation.setFromEuler(new THREE.Euler(lerp(0.05, -0.12, reach), lerp(0.16, -0.3, reach), -0.04));
+      handRotation.setFromEuler(euler.set(0.05, 0.16, -0.04)).slerp(REMOTE_TURN, reach);
       handRotation.slerp(aimRotation, raise);
       // This hand stays with the remote.
       moveHandAway(1, bodyPose, away * (1 - reach), time);
       moveHandAtBoard(1, bodyPose, chess.hand);
-      right.update(delta, holding ? 1 : chess.hand.side === 1 ? chess.hand.grip * 0.55 : 0, press);
+      // There is only room for his fingers to close once the remote is off the desk.
+      const remoteGrip = holding ? lerp(0.15, 1, smoothstep(0, 0.3, raise)) : 0;
+      const pieceGrip = chess.hand.side === 1 ? chess.hand.grip * 0.55 : 0;
+      right.update(delta, Math.max(remoteGrip, pieceGrip), { isOnRemote: holding, press });
       placeArm(right, 1);
 
       remote.setPressed(press);
       if (holding) {
         right.hand.updateWorldMatrix(true, false);
-        remote.group.position.set(-0.004, -0.028, -0.085).applyMatrix4(right.hand.matrix).applyMatrix4(body.matrix);
-        remote.group.quaternion.copy(body.quaternion).multiply(right.hand.quaternion).multiply(FACE_AWAY_FROM_PALM);
-        // Picked up and put down flat, so ease between lying on the desk and sitting in the hand.
-        const settled = smoothstep(0, 0.12, raise);
-        remote.group.position.lerp(REMOTE_ON_DESK, 1 - settled);
-        remote.group.quaternion.slerp(FLAT, 1 - settled);
+        remote.group.position.copy(REMOTE_IN_HAND).applyMatrix4(right.hand.matrix).applyMatrix4(body.matrix);
+        remote.group.quaternion.copy(body.quaternion).multiply(right.hand.quaternion);
       } else {
         remote.group.position.copy(REMOTE_ON_DESK);
-        remote.group.quaternion.copy(FLAT);
+        remote.group.quaternion.copy(REMOTE_TURN);
       }
     },
   };
 }
-
-const FACE_AWAY_FROM_PALM = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
-const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.18);
 
 export type Cloth = Record<'hoodie' | 'ribbing' | 'jeans' | 'socks' | 'skin', THREE.MeshStandardMaterial>;
 
@@ -692,6 +691,8 @@ function createArm({ hoodie, ribbing, skin }: Cloth, side: 1 | -1) {
   hand.add(thumb);
   group.add(upper, lower, hand);
 
+  /** 0 = thumb free, 1 = thumb over the remote's button. */
+  let onRemote = 0;
   const elbow = new THREE.Vector3();
   const pole = new THREE.Vector3(side * 0.55, -1, 0.35);
   const direction = new THREE.Vector3();
@@ -706,14 +707,20 @@ function createArm({ hoodie, ribbing, skin }: Cloth, side: 1 | -1) {
     pressFinger(index: number) {
       fingers[index].press = 1;
     },
-    update(delta: number, grip: number, thumbPress = 0) {
+    update(delta: number, grip: number, thumbPose = { isOnRemote: false, press: 0 }) {
       fingers.forEach((digit) => {
         digit.press = Math.max(0, digit.press - delta * 9);
         const relaxed = -0.38 - Math.sin(digit.press * Math.PI) * 0.35;
         digit.finger.rotation.x = damp(digit.finger.rotation.x, lerp(relaxed, -1.05, grip), 30, delta);
         digit.tip.rotation.x = lerp(-0.55, -1.25, grip);
       });
-      thumb.rotation.set(lerp(-0.25, -0.75 - thumbPress * 0.25, grip), lerp(0, -side * 0.35, grip), 0);
+      // Either round whatever he is holding, or along the top of the remote and down on to its button.
+      onRemote = damp(onRemote, thumbPose.isOnRemote ? 1 : 0, 14, delta);
+      thumb.rotation.set(
+        lerp(lerp(-0.25, -0.75, grip), 0.2 - thumbPose.press * 0.2, onRemote),
+        side * lerp(-0.35 * grip, 0.15, onRemote),
+        0
+      );
     },
     /** Two bone inverse kinematics from the shoulder to the wrist. */
     reachFor(shoulder: THREE.Vector3, wrist: THREE.Vector3, rotation: THREE.Quaternion) {

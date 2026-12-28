@@ -189,6 +189,7 @@ export function createChessMatch({ board, reducedMotion, isJohnReady, onChange }
       cursor = null;
       isJohnMoving = false;
       board.clearMarks();
+      board.highlight(null);
       onChange(null);
     },
     /** Picks up one of the visitor's pieces, so that it can either be dragged or left selected. */
@@ -221,11 +222,15 @@ export function createChessMatch({ board, reducedMotion, isJohnReady, onChange }
       cursor = null;
       press(board.findSquare(ray).square);
     },
-    /** Whether clicking here would do anything. */
-    canClick(ray: THREE.Ray) {
-      const { square } = board.findSquare(ray);
-      if (!square || !isVisitorsTurn()) return false;
-      return isOwnPiece(square) || (selected !== null && getTargets(selected).includes(square));
+    /** Outlines the piece that clicking here would use, or the one being held. Returns whether a click would do anything. */
+    hover(ray: THREE.Ray | null) {
+      const square = picked ? picked.square : ray && board.findSquare(ray).square;
+      const canClick =
+        square !== null &&
+        isVisitorsTurn() &&
+        (isOwnPiece(square) || (selected !== null && getTargets(selected).includes(square)));
+      board.highlight(canClick ? square : null);
+      return canClick;
     },
     /** Arrow keys move around the board, and enter or space do the same as a click. Returns whether the key was used. */
     pressKey(key: string) {

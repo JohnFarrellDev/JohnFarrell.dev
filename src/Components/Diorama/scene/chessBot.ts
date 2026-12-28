@@ -1,20 +1,23 @@
-import type { Chess, Move, PieceSymbol, Square } from 'chess.js';
+import type { Chess, Color, Move, PieceSymbol, Square } from 'chess.js';
 
 /*
- * Meant to play like a casual player of around 800: it scores about 3% against Stockfish 11 at skill level 0, which is
- * rated about 1350. John looks at every move he could make and at what could be taken in reply, which
- * is enough to win loose pieces and to avoid leaving his own where they can be taken. He makes mistakes in three ways:
- * he never looks any further ahead than that, his judgement is a little off, and sometimes he forgets to check what
- * his opponent could do next.
+ * Meant to play like a casual player of around 1000. John looks at every move he could make, and works out what could be
+ * taken in reply and what that would cost, but never looks any further ahead than that. His judgement is also a little
+ * off, and now and then he forgets to check what his opponent could do next.
+ *
+ * It scores about 8% against Stockfish 11 at skill level 0, which is rated about 1350.
  */
-const FORGETS_TO_CHECK = 0.15;
+const FORGETS_TO_CHECK = 0.05;
 /** In hundredths of a pawn. */
-const MISJUDGES_BY = 28;
+const MISJUDGES_BY = 15;
 /** How often he notices that he can win on the spot. */
-const SPOTS_MATE = 0.85;
+const SPOTS_MATE = 0.95;
+
+/** How much of the second piece he attacks at once he counts on winning. */
+const FORKS = 0.6;
 
 const MATE = 100_000;
-const VALUES: Record<PieceSymbol, number> = { p: 100, n: 310, b: 320, r: 500, q: 900, k: 0 };
+const VALUES: Record<PieceSymbol, number> = { p: 100, n: 310, b: 320, r: 500, q: 900, k: 20_000 };
 
 /** How good a position is for black, from the pieces on the board and roughly how well placed they are. */
 export function evaluate(game: Chess) {
@@ -28,7 +31,7 @@ export function evaluate(game: Chess) {
       const colour = piece.color === 'b' ? 1 : -1;
       const advanced = piece.color === 'b' ? rowIndex : 7 - rowIndex;
       const central = 3.5 - Math.max(Math.abs(file - 3.5), Math.abs(rowIndex - 3.5));
-      let worth = VALUES[piece.type];
+      let worth = piece.type === 'k' ? 0 : VALUES[piece.type];
       if (piece.type === 'p') worth += advanced * 5 + (file === 3 || file === 4 ? advanced * 6 : 0);
       if (piece.type === 'n' || piece.type === 'b') worth += central * 11 - (advanced === 0 ? 14 : 0);
       if (piece.type === 'q') worth += central * 2;
@@ -44,23 +47,47 @@ export function evaluate(game: Chess) {
   return score;
 }
 
-/** The most that white could win with one reply, allowing for black taking back. */
-function findThreat(game: Chess) {
-  let worst = 0;
-  for (const reply of game.moves()) {
-    if (reply.endsWith('#')) return MATE;
-    const promotion = reply.includes('=') ? VALUES.q - VALUES.p : 0;
-    let won = 0;
-    if (reply.includes('x')) {
-      const square = reply.split('x')[1].slice(0, 2) as Square;
-      // An empty square means that a pawn is being taken in passing.
-      const taken = VALUES[game.get(square)?.type ?? 'p'];
-      const attacker = VALUES[(/^[NBRQK]/.test(reply) ? reply[0].toLowerCase() : 'p') as PieceSymbol];
-      won = game.isAttacked(square, 'b') ? Math.max(0, taken - attacker) : taken;
-    }
-    worst = Math.max(worst, won + promotion);
-  }
-  return worst;
+/** What taking a piece is worth once everybody has finished taking back, cheapest pieces first. */
+function trade(value: number, attackers: number[], defenders: number[]): number {
+  if (attackers.length === 0) return 0;
+  const [attacker, ...others] = attackers;
+  // A king cannot take anything that is protected.
+  if (attacker === VALUES.k && defenders.length > 0) return 0;
+  return Math.max(0, value - trade(attacker, defenders, others));
+}
+
+/** What each side could win by taking something, most valuable first. */
+function findTrades(game: Chess) {
+  const byBlack: number[] = [];
+  const byWhite: number[] = [];
+  const getAttackers = (square: Square, colour: Color) =>
+    game
+      .attackers(square, colour)
+      .map((from) => VALUES[game.get(from)!.type])
+      .sort((a, b) => a - b);
+
+  game.board().forEach((row) =>
+    row.forEach((piece) => {
+      if (!piece || piece.type === 'k') return;
+      const taker = piece.color === 'w' ? 'b' : 'w';
+      const attackers = getAttackers(piece.square, taker);
+      if (attackers.length === 0) return;
+      const won = trade(VALUES[piece.type], attackers, getAttackers(piece.square, piece.color));
+      (taker === 'b' ? byBlack : byWhite).push(won);
+    })
+  );
+  const descending = (a: number, b: number) => b - a;
+  return { byBlack: byBlack.sort(descending), byWhite: byWhite.sort(descending) };
+}
+
+/** How much the position is about to change, with white to move. */
+function lookAhead(game: Chess) {
+  const replies = game.moves();
+  if (replies.some((reply) => reply.endsWith('#'))) return -MATE;
+  const promotion = replies.some((reply) => reply.includes('=')) ? VALUES.q - VALUES.p : 0;
+  const { byBlack, byWhite } = findTrades(game);
+  // White can save one piece but not two, so a fork still wins something.
+  return (byBlack[1] ?? 0) * FORKS - Math.max(byWhite[0] ?? 0, promotion);
 }
 
 /**
@@ -85,8 +112,8 @@ export function createThought(game: Chess, random: () => number = Math.random) {
       game.move(move);
       const isDraw = game.isStalemate() || game.isThreefoldRepetition() || game.isInsufficientMaterial();
       // Having missed mate in one, he should not then find it by accident.
-      const threat = isCareless || move === mate ? 0 : findThreat(game);
-      const value = isDraw ? 0 : evaluate(game) - threat;
+      const change = isCareless || move === mate ? 0 : lookAhead(game);
+      const value = isDraw ? 0 : evaluate(game) + change;
       game.undo();
       const score = value + (random() - 0.5) * 2 * MISJUDGES_BY;
       if (score > bestScore) {

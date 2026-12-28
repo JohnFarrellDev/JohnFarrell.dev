@@ -21,7 +21,7 @@ export function Hero() {
               href="https://cal.com/johnfarrelldev"
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-primary-800 text-primary-100 hover:bg-primary-300 hover:text-primary-1000 pointer-events-auto block rounded-md px-3.5 py-3.5 font-bold tracking-[0.2rem] uppercase no-underline shadow-lg transition-all duration-500"
+              className="bg-primary-800 text-primary-100 hover:bg-primary-300 hover:text-primary-1000 pointer-events-auto block rounded-md px-3.5 py-3.5 font-bold tracking-[0.2rem] uppercase no-underline transition-all duration-500"
             >
               Book a Chat
             </a>

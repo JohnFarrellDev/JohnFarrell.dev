@@ -25,7 +25,7 @@ describe('createThought', () => {
   it('should usually finish the game when he can, but not always', () => {
     const position = '6k1/8/8/8/8/1r6/r7/7K b - - 0 1';
     expect(chooseMove(new Chess(position), isCareful).san).toBe('Rb1#');
-    expect(chooseMove(new Chess(position), () => 0.9).san).not.toBe('Rb1#');
+    expect(chooseMove(new Chess(position), () => 0.99).san).not.toBe('Rb1#');
   });
 
   it('should only ever play legal moves, right up to the end of a game', () => {
