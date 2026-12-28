@@ -72,7 +72,7 @@ export function createShadows(
       fragmentShader: 'void main() {}',
       side,
       colorWrite: false,
-      defines: rig ? { RIGGED: '' } : {},
+      defines: rig ? { RIGGED: '', ...rig.defines } : {},
       uniforms: rig ? { uParts: rig.uParts } : {},
     });
     materials.push(material);

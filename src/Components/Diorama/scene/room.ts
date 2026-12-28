@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { batch } from './batch';
+import { batch, drawLast } from './batch';
 import { type Vec3, bar, cylinder, deform, mesh, roundedBox } from './geometry';
 import { LAMP, ROOM, WINDOW } from './layout';
 import type { Materials } from './materials';
@@ -16,8 +16,8 @@ export function createRoom(materials: Materials) {
   leftWall.add(
     mesh(roundedBox(0.018, 0.1, depth, 0.006), materials.whitePaint, { position: [0.009, 0.05, depth / 2] })
   );
-  batch(backWall);
-  batch(leftWall);
+  drawLast(batch(backWall));
+  drawLast(batch(leftWall));
   group.add(backWall, leftWall);
 
   const lamp = createLamp(materials);

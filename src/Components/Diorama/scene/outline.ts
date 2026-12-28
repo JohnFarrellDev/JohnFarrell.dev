@@ -54,7 +54,7 @@ export function createOutline(sources: THREE.Mesh[]) {
     material.stencilZPass = THREE.ReplaceStencilOp;
 
     const { rig = null } = source.userData as Partial<BatchedMesh['userData']>;
-    const outline = createInflatedMaterial(COVERED, rig?.uParts);
+    const outline = createInflatedMaterial(COVERED, rig);
     inflated.push(outline);
     let copy = new THREE.Mesh(source.geometry, outline.material);
     if (source instanceof THREE.InstancedMesh) {
@@ -122,16 +122,16 @@ export function createPieceOutline() {
   };
 }
 
-function createInflatedMaterial(covered: number, uParts?: Rig['uParts']) {
+function createInflatedMaterial(covered: number, rig: Rig | null = null) {
   const uniforms = {
     /** The size of one pixel in clip space. */
     uPixel: { value: new THREE.Vector2(1, 1) },
     uColour: { value: new THREE.Color('#14b8c6') },
-    ...(uParts && { uParts }),
+    ...(rig && { uParts: rig.uParts }),
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
-    defines: uParts ? { RIGGED: '' } : {},
+    defines: rig ? { RIGGED: '', ...rig.defines } : {},
     vertexShader,
     fragmentShader,
     side: THREE.DoubleSide,

@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import type { HeroTheme } from '@/Utilities/heroTheme';
 
-import { batch } from './batch';
+import { batch, drawLast } from './batch';
 import { createCat } from './cat';
 import { createCatTree } from './catTree';
 import { createChess } from './chess';
@@ -96,7 +96,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   catTree.group.add(cat.group, hearts.group);
   const still = new THREE.Group();
   still.add(room.still, desk.still, catTree.still);
-  batch(still);
+  drawLast(batch(still));
   scene.add(still, room.group, desk.group, catTree.group, chess.group, person.group, outside.group);
   scene.matrixWorldAutoUpdate = false;
   scene.updateMatrixWorld();

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-/** The most parts that can move inside a single batch. The arrays in the shaders are this long. */
-export const MOST_PARTS = 40;
+/** Room for the parts is added this many at a time, so that batches of a similar size can share their shaders. */
+const PART_STEP = 8;
+
 /** Where the triangles that cast shadows are in the index of a batch, by which of their sides cast them. */
 export interface Casters {
   back: { start: number; count: number };
@@ -12,6 +13,8 @@ export interface Rig {
   parts: THREE.Object3D[];
   /** The top three rows of each part's matrix, which is all of it that ever changes. */
   uParts: { value: Float32Array };
+  /** Every material that uses the rig needs these. */
+  defines: { RIG_ROWS: number };
 }
 
 export type BatchedMesh = THREE.Mesh & { userData: { casters: Casters; rig: Rig | null } };
@@ -26,7 +29,7 @@ export interface BatchPiece {
 
 const RIG_DECLARATIONS = /* glsl */ `
   attribute float part;
-  uniform vec4 uParts[${MOST_PARTS * 3}];
+  uniform vec4 uParts[RIG_ROWS];
 `;
 const RIG_ROWS = /* glsl */ `
   int row = int(part) * 3;
@@ -75,6 +78,7 @@ function getLook(material: THREE.Material): Look {
 
 /** Teaches one of three's materials about moving parts and painted vertices. */
 function adapt(material: THREE.Material, isPainted: boolean, rig: Rig | null) {
+  if (rig) material.defines = { ...material.defines, ...rig.defines };
   material.onBeforeCompile = (shader) => {
     if (rig) {
       shader.uniforms.uParts = rig.uParts;
@@ -115,7 +119,6 @@ export function createMaterial(source: THREE.Material, look: Look, rig: Rig | nu
  * graphics card puts the triangles into place.
  */
 export function batch(group: THREE.Object3D, moving: THREE.Object3D[] = []): BatchedMesh[] {
-  if (moving.length >= MOST_PARTS) throw new Error(`Only ${MOST_PARTS} parts can move in one batch`);
   group.updateWorldMatrix(true, true);
   const parts = [group, ...moving];
   const toPart = parts.map((part) => part.matrixWorld.clone().invert());
@@ -161,8 +164,14 @@ export function batch(group: THREE.Object3D, moving: THREE.Object3D[] = []): Bat
   return meshes;
 }
 
+/** For whatever is behind everything else, so that no time is spent on the pixels that end up covered. */
+export function drawLast(meshes: BatchedMesh[]) {
+  meshes.forEach((mesh) => (mesh.renderOrder = 0.5));
+}
+
 export function createRig(parts: THREE.Object3D[]): Rig {
-  return { parts, uParts: { value: new Float32Array(MOST_PARTS * 3 * 4) } };
+  const rows = Math.ceil(parts.length / PART_STEP) * PART_STEP * 3;
+  return { parts, uParts: { value: new Float32Array(rows * 4) }, defines: { RIG_ROWS: rows } };
 }
 
 export function createBatchedMesh(
