@@ -25,7 +25,7 @@ export function createEnvironment(renderer: THREE.WebGLRenderer) {
     /** Black until it has been drawn, but enough to know which shaders everything it lights up will need. */
     placeholder: target.texture,
     compiled: Promise.all(compiling),
-    /** Expects everything to have compiled. */
+    /** Expects everything to have compiled. Can be repeated if the graphics card has forgotten the result. */
     draw() {
       const rehearsal = target;
       target = generator.fromScene(surroundings, BLUR);

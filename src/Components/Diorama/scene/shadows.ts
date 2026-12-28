@@ -238,6 +238,12 @@ export function createShadows(
       turn++;
       renderer.setRenderTarget(null);
     },
+    /** Draws all of them again, for when the graphics card has forgotten them. */
+    reset() {
+      turn = 0;
+      // Nothing has a matrix like this, so every light will seem to have moved.
+      states.forEach(({ previous }) => previous.elements.fill(NaN));
+    },
     dispose() {
       casters.forEach(({ copies }) => copies.forEach(({ geometry }) => geometry.dispose()));
       unseen.forEach(({ geometry }) => geometry.dispose());

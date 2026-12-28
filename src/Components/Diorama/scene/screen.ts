@@ -63,8 +63,13 @@ export function createScreen(renderer: THREE.WebGLRenderer) {
   let caretVisible = true;
   let flash = 0;
 
-  drawEditor(context, state.lines, state.cursor, caretVisible);
-  drawBrowser(context, state.preview);
+  /** Everything after this is only sent to the graphics card, which has to be given the whole picture if it forgets. */
+  function redraw() {
+    drawEditor(context, state.lines, state.cursor, caretVisible);
+    drawBrowser(context, state.preview);
+    texture.needsUpdate = true;
+  }
+  redraw();
 
   function createPatch(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
     const patch = createCanvas(width, height);
@@ -96,6 +101,7 @@ export function createScreen(renderer: THREE.WebGLRenderer) {
 
   return {
     texture,
+    redraw,
     /** How brightly the preview is lit up after being saved. */
     getFlash: () => flash * 0.55,
     /** Returns whether a key was pressed this frame and whether John is mid-flow or pausing to look. */
