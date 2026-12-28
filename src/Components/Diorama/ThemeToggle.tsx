@@ -12,7 +12,7 @@ export function ThemeToggle({ isDark, onToggle }: ThemeToggleProps) {
       aria-label="Dark mode"
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       onClick={onToggle}
-      className="group night:border-white/20 night:bg-white/10 night:text-white relative flex h-[44px] w-[84px] cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/70 px-[12px] text-gray-900 shadow-sm backdrop-blur-sm"
+      className="group night:border-white/20 night:bg-night/75 night:text-white relative flex h-[44px] w-[84px] cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/70 px-[12px] text-gray-900 shadow-sm backdrop-blur-sm"
     >
       <span
         aria-hidden

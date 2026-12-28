@@ -83,8 +83,8 @@ describe('createChessMatch', () => {
     click('e2');
     click('e5');
     expect(status?.message).toBe('You’re white. Your move.');
-    expect(match.canClick(over('e7'))).toBe(false);
-    expect(match.canClick(over('e2'))).toBe(true);
+    expect(match.hover(over('e7'))).toBe(false);
+    expect(match.hover(over('e2'))).toBe(true);
   });
 
   it('should be playable from the keyboard', async () => {
@@ -112,7 +112,7 @@ describe('createChessMatch', () => {
 
     await match.start();
     expect(status?.message).toBe('You’re white. Your move.');
-    expect(match.canClick(over('e2'))).toBe(true);
+    expect(match.hover(over('e2'))).toBe(true);
   });
 
   it('should not carry on if the game was left while it was loading', async () => {

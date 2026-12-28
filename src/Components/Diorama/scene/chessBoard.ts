@@ -86,6 +86,7 @@ export function createChessBoard(materials: Materials) {
   let handMove: { move: BoardMove; piece: PlacedPiece; time: number; hasLanded: boolean } | null = null;
   let held: PlacedPiece | null = null;
   let needsPlacing = true;
+  let highlighted: Square | null = null;
   const hand: BoardHand = { point: new THREE.Vector3(), amount: 0, side: 1, grip: 0 };
 
   const find = (square: Square) => pieces.find((piece) => piece.square === square);
@@ -184,6 +185,13 @@ export function createChessBoard(materials: Materials) {
     group,
     hand,
     setPieces,
+    resize: meshes.resize,
+    /** Outlines the piece on a square, if there is one. */
+    highlight(square: Square | null) {
+      if (square === highlighted) return;
+      highlighted = square;
+      needsPlacing = true;
+    },
     setMarks: marks.show,
     clearMarks: () => marks.show(NO_MARKS),
     /** Whether John has yet to put down the piece that he is moving. */
@@ -278,7 +286,7 @@ export function createChessBoard(materials: Materials) {
         piece.position.y += Math.sin(progress * Math.PI) * lift;
         if (progress === 1) piece.glide = null;
       });
-      if (hasMoved) meshes.place(pieces);
+      if (hasMoved) meshes.place(pieces, (highlighted && find(highlighted)) ?? null);
       needsPlacing = false;
     },
   };
