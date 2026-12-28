@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { transformNormals, transformPoints } from './geometry';
+
 /** Where the triangles that cast shadows are in the index of a batch, by which of their sides cast them. */
 export interface Casters {
   back: { start: number; count: number };
@@ -153,6 +155,22 @@ export function createMaterial(source: THREE.Material, look: Look, rig: Rig | nu
 }
 
 /**
+ * One of every kind of surface that `batch` makes. Adding these to the scene gets their shaders compiling before there is
+ * a room to go with them.
+ */
+export function createSamples() {
+  const group = new THREE.Group();
+  // The shaders also depend on whether there are normals and so on, so it has to be a real shape.
+  const shape = new THREE.PlaneGeometry();
+  const add = (material: THREE.Material) => group.add(new THREE.Mesh(shape, material));
+  add(adapt(new THREE.MeshStandardMaterial(), null));
+  add(adapt(new THREE.MeshStandardMaterial({ transparent: true }), null));
+  add(adapt(new THREE.MeshStandardMaterial({ map: BLANK_COLOUR }), null));
+  add(adapt(new THREE.MeshBasicMaterial(), null));
+  return group;
+}
+
+/**
  * Collapses everything in a group into one mesh for each kind of material, as every separate mesh costs far more to
  * draw than its triangles do. The parts that move keep their own objects, which are posed as usual, but the
  * graphics card puts the triangles into place.
@@ -292,7 +310,7 @@ export function joinPieces(pieces: BatchPiece[], look: Look) {
   const normalMatrix = new THREE.Matrix3();
   let vertex = 0;
   let written = 0;
-  sorted.forEach(({ geometry, matrix, material: own, part, shadow, isBack }) => {
+  for (const { geometry, matrix, material: own, part, shadow, isBack } of sorted) {
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
     const { count } = position;
@@ -307,12 +325,11 @@ export function joinPieces(pieces: BatchPiece[], look: Look) {
       const { color, vertexColors } = own as THREE.MeshStandardMaterial;
       const painted = vertexColors ? geometry.getAttribute('color').array : null;
       // Anything with its own material still has its colour multiplied in there.
-      const tint = look === 'own' ? { r: 1, g: 1, b: 1 } : color;
-      for (let i = 0; i < count; i++) {
-        const to = (vertex + i) * 3;
-        colours[to] = tint.r * (painted ? painted[i * 3] : 1);
-        colours[to + 1] = tint.g * (painted ? painted[i * 3 + 1] : 1);
-        colours[to + 2] = tint.b * (painted ? painted[i * 3 + 2] : 1);
+      const { r, g, b } = look === 'own' ? { r: 1, g: 1, b: 1 } : color;
+      for (let to = vertex * 3, from = 0; to < end * 3; to += 3, from += 3) {
+        colours[to] = painted ? r * painted[from] : r;
+        colours[to + 1] = painted ? g * painted[from + 1] : g;
+        colours[to + 2] = painted ? b * painted[from + 2] : b;
       }
     }
     if (finishes) {
@@ -338,7 +355,7 @@ export function joinPieces(pieces: BatchPiece[], look: Look) {
       casters[shadow].count += written - start;
     }
     vertex = end;
-  });
+  }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -349,26 +366,4 @@ export function joinPieces(pieces: BatchPiece[], look: Look) {
   if (parts) geometry.setAttribute('part', new THREE.BufferAttribute(parts, 1));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   return { geometry, casters };
-}
-
-function transformPoints(array: Float32Array, start: number, end: number, { elements: e }: THREE.Matrix4) {
-  for (let i = start * 3; i < end * 3; i += 3) {
-    const [x, y, z] = [array[i], array[i + 1], array[i + 2]];
-    array[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
-    array[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-    array[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-  }
-}
-
-function transformNormals(array: Float32Array, start: number, end: number, { elements: e }: THREE.Matrix3) {
-  for (let i = start * 3; i < end * 3; i += 3) {
-    const [x, y, z] = [array[i], array[i + 1], array[i + 2]];
-    const nx = e[0] * x + e[3] * y + e[6] * z;
-    const ny = e[1] * x + e[4] * y + e[7] * z;
-    const nz = e[2] * x + e[5] * y + e[8] * z;
-    const length = Math.hypot(nx, ny, nz) || 1;
-    array[i] = nx / length;
-    array[i + 1] = ny / length;
-    array[i + 2] = nz / length;
-  }
 }

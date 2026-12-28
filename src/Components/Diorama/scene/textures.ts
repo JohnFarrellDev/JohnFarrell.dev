@@ -19,6 +19,8 @@ function toTexture(canvas: HTMLCanvasElement, repeat: [number, number], isColour
   return texture;
 }
 
+const GREYS = Array.from({ length: 256 }, (_, shade) => `rgba(${shade}, ${shade}, ${shade}, 0.5)`);
+
 /** Speckled greyscale noise, used as a bump map for carpet, plush and fabric. */
 export function createFuzzTexture(repeat: [number, number], seed = 1) {
   const { canvas, context } = createCanvas(256, 256);
@@ -26,8 +28,7 @@ export function createFuzzTexture(repeat: [number, number], seed = 1) {
   context.fillStyle = '#808080';
   context.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 9000; i++) {
-    const shade = Math.floor(random() * 255);
-    context.fillStyle = `rgba(${shade}, ${shade}, ${shade}, 0.5)`;
+    context.fillStyle = GREYS[Math.floor(random() * 255)];
     context.fillRect(random() * 256, random() * 256, 1 + random() * 2, 1 + random() * 3);
   }
   return toTexture(canvas, repeat, false);

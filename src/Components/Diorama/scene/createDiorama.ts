@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import type { HeroTheme } from '@/Utilities/heroTheme';
 
-import { batch, drawLast } from './batch';
+import { batch, createSamples, drawLast } from './batch';
 import { createCat } from './cat';
 import { createCatTree } from './catTree';
 import { createChess } from './chess';
 import { type ChessStatus, createChessMatch } from './chessMatch';
 import { createDesk } from './desk';
+import { createEnvironment } from './environment';
 import { speedUpShaders } from './fasterShaders';
 import { FIELD_OF_VIEW, START, TARGET, frameBoard, frameRoom } from './framing';
 import { createHearts } from './hearts';
@@ -31,7 +31,8 @@ import { createWheelLatch, wheelZoomFactor } from './wheelZoom';
 interface DioramaOptions {
   /** The part of the page that the room should fill. */
   stage?: HTMLElement;
-  theme: HeroTheme;
+  /** Asked for once the room has been built, as it could have changed by then. */
+  getTheme: () => HeroTheme;
   reducedMotion: boolean;
   /** Called at the moment the remote is pressed, so that the page can change along with the room. */
   onThemeShown: (theme: HeroTheme) => void;
@@ -50,7 +51,7 @@ interface Interactive {
 export type CameraMove = 'left' | 'right' | 'up' | 'down' | 'in' | 'out';
 /** What the page's own buttons can reach, for anybody not using a pointer. */
 export type Target = 'trixie' | 'chair' | 'chess';
-export type Diorama = ReturnType<typeof createDiorama>;
+export type Diorama = Awaited<ReturnType<typeof createDiorama>>;
 
 /** A press that moves further than this (in pixels) is turning the camera rather than clicking on something. */
 const CLICK_TOLERANCE = 6;
@@ -61,7 +62,8 @@ const GAME_BOUNDS = new THREE.Box3(
   new THREE.Vector3(CHESS_TABLE.x + 0.48, 1.3, CHESS_TABLE.z + 0.42)
 );
 
-export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
+/** Builds the room a piece at a time, so that the page can still be scrolled and clicked in the meantime. */
+export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions) {
   const { reducedMotion, onThemeShown, onThemeToggled, onChessChanged } = options;
   speedUpShaders();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
@@ -70,25 +72,55 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.autoClear = false;
+  // Checking makes the browser wait for each shader instead of letting it compile in the background.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.96;
 
-  const scene = new THREE.Scene();
-  const environment = new THREE.PMREMGenerator(renderer);
-  const environmentMap = environment.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = environmentMap;
-  environment.dispose();
+  let pixelRatio = Math.min(window.devicePixelRatio, 2);
+  /** Clears the canvas, so it is only done when there is a need to. */
+  function fitCanvas() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    const size = renderer.getSize(new THREE.Vector2());
+    if (size.x === width && size.y === height && renderer.getPixelRatio() === pixelRatio) return;
+    renderer.setDrawingBufferSize(width, height, pixelRatio);
+  }
+  // Before giving the browser anything else to do, as it would have to finish that first.
+  fitCanvas();
+  await takeBreath();
 
+  const scene = new THREE.Scene();
+  const environment = createEnvironment(renderer);
+  scene.environment = environment.placeholder;
+  await takeBreath();
+  const lighting = createLighting(scene);
+  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
+  // The browser can compile the shaders in the background while the room is being built.
+  const samples = createSamples();
+  const outside = createOutside();
+  scene.add(samples, outside.group);
+  renderer.compile(scene, camera);
+  // Otherwise they would only be sent once everything below is done.
+  renderer.getContext().flush();
+  scene.remove(samples);
+
+  await takeBreath();
   const materials = createMaterials();
+  await takeBreath();
   const screen = createScreen(renderer);
+  await takeBreath();
   const room = createRoom(materials);
+  await takeBreath();
   const desk = createDesk(materials, screen.texture);
   const catTree = createCatTree(materials);
+  await takeBreath();
   const cat = createCat();
+  await takeBreath();
   const chess = createChess(materials);
+  await takeBreath();
   const person = createPerson(materials);
-  const outside = createOutside();
-  const lighting = createLighting(scene);
+  await takeBreath();
   cat.group.position.copy(catTree.bed);
   const hearts = createHearts();
   const purr = createPurr();
@@ -97,12 +129,13 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   const still = new THREE.Group();
   still.add(room.still, desk.still, catTree.still);
   drawLast(batch(still));
-  scene.add(still, room.group, desk.group, catTree.group, chess.group, person.group, outside.group);
+  await takeBreath();
+  scene.add(still, room.group, desk.group, catTree.group, chess.group, person.group);
   scene.matrixWorldAutoUpdate = false;
   scene.updateMatrixWorld();
   const shadows = createShadows(renderer, scene, lighting.casters, room.sunBlockers);
+  await takeBreath();
 
-  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
   controls.enableDamping = true;
@@ -126,9 +159,9 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     if (!isRefocusing) cameraGoal = null;
   });
 
-  let wantedTheme = options.theme;
-  let shownTheme = options.theme;
-  let sky = options.theme === 'dark' ? 1 : 0;
+  let wantedTheme = options.getTheme();
+  let shownTheme = wantedTheme;
+  let sky = wantedTheme === 'dark' ? 1 : 0;
   let lampBrightness = sky;
   let time = 0;
   let affection = 0;
@@ -139,7 +172,6 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   let refreshShadows = false;
   let frames = 0;
   let slowFrames = 0;
-  let pixelRatio = Math.min(window.devicePixelRatio, 2);
 
   function showTheme() {
     if (shownTheme === wantedTheme) return;
@@ -472,8 +504,7 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
-    renderer.setPixelRatio(pixelRatio);
-    renderer.setSize(width, height, false);
+    fitCanvas();
     const previousDistance = framing.distance;
     applyFraming();
     interactives.forEach(({ outline }) => outline.resize(width, height));
@@ -528,9 +559,12 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
     restartChess: startChess,
     /** Plays from the keyboard. Returns whether the key did anything. */
     pressChessKey: (key: string) => match.isPlaying() && match.pressKey(key),
-    /** Draws the first frame, resolving once there is something to look at. */
+    /** Has to be done before starting. Draws the first frame, resolving once there is something to look at. */
     async prepare() {
-      await renderer.compileAsync(scene, camera);
+      await Promise.all([environment.compiled, renderer.compileAsync(scene, camera), shadows.compile()]);
+      if (isDisposed) return;
+      scene.environment = environment.draw();
+      await takeBreath();
       if (!isDisposed) render(0);
     },
     resize,
@@ -560,16 +594,22 @@ export function createDiorama(canvas: HTMLCanvasElement, options: DioramaOptions
       canvas.removeEventListener('click', onClick);
       purr.dispose();
       controls.dispose();
+      scene.add(samples);
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
         object.geometry.dispose();
         [object.material].flat().forEach(disposeMaterial);
       });
       shadows.dispose();
-      environmentMap.dispose();
+      environment.dispose();
       renderer.dispose();
     },
   };
+}
+
+/** Lets the browser deal with anything the visitor has done before carrying on. */
+function takeBreath() {
+  return new Promise<void>((resolve) => setTimeout(resolve));
 }
 
 function pick({ touchArea, outline }: { touchArea: THREE.Object3D } & Pick<Interactive, 'outline'>) {
