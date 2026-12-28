@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
 import { batch } from './batch';
-import { type Ring, type Vec3, deform, joint, loft, mesh, repeat } from './geometry';
+import { type Ring, type Vec3, deform, joint, loft, mesh } from './geometry';
 import { createRandom, damp, smoothstep } from './math';
 import { createOutline } from './outline';
+import { createFurTexture } from './textures';
 
 const TAIL_BEADS = 90;
 const HEAD_AT: Vec3 = [0.028, 0.093, 0.165];
@@ -12,7 +13,13 @@ const HEAD_AT: Vec3 = [0.028, 0.093, 0.165];
 export function createCat() {
   const group = new THREE.Group();
   group.scale.setScalar(1.16);
-  const fur = new THREE.MeshStandardMaterial({ color: '#1c1817', roughness: 0.72 });
+  // Short and sleek, so it shines wherever it catches the light.
+  const fur = new THREE.MeshStandardMaterial({
+    color: '#0e0d0f',
+    roughness: 0.46,
+    bumpMap: createFurTexture([3, 5]),
+    bumpScale: 0.5,
+  });
 
   const body = createBody(fur);
   const head = createHead(fur);
@@ -88,55 +95,33 @@ export function createCat() {
 }
 
 function createBody(fur: THREE.Material) {
-  const body = new THREE.Group();
-  const around = (degrees: number, distance: number, y: number, rx: number, rz: number): Ring => {
-    const angle = (degrees * Math.PI) / 180;
-    return { at: [Math.cos(angle) * distance, y, Math.sin(angle) * distance], rx, rz };
-  };
-  // Neck, shoulders, ribs, belly, hips and rump, wound around the bed.
-  const geometry = loft(
-    [
-      around(82, 0.112, 0.074, 0.04, 0.04),
-      around(118, 0.1, 0.07, 0.06, 0.06),
-      around(165, 0.092, 0.073, 0.07, 0.071),
-      around(220, 0.09, 0.075, 0.076, 0.075),
-      around(280, 0.088, 0.077, 0.081, 0.08),
-      around(330, 0.084, 0.066, 0.07, 0.068),
-      around(362, 0.09, 0.048, 0.042, 0.042),
-    ],
-    { across: [0, 1, 0], radial: 26, steps: 7 }
-  );
-  body.add(mesh(geometry, fur), createTufts(geometry, fur));
-  return body;
-}
-
-/** Little spikes of fur that break up the silhouette, all lying from head to tail. */
-function createTufts(geometry: THREE.BufferGeometry, fur: THREE.Material) {
-  const count = 620;
-  const tuft = new THREE.ConeGeometry(0.0032, 0.021, 4);
-  tuft.translate(0, 0.006, 0);
-
-  const random = createRandom(8);
-  const positions = geometry.getAttribute('position');
-  const normals = geometry.getAttribute('normal');
-  const up = new THREE.Vector3(0, 1, 0);
-  const position = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-  const lie = new THREE.Vector3();
-  const matrices: THREE.Matrix4[] = [];
-  const rotation = new THREE.Quaternion();
-  const scale = new THREE.Vector3();
-
-  for (let i = 0; i < count; i++) {
-    const vertex = Math.floor(random() * positions.count);
-    position.fromBufferAttribute(positions, vertex);
-    normal.fromBufferAttribute(normals, vertex);
-    lie.set(-position.z, 0, position.x).normalize();
-    lie.addScaledVector(normal, 0.32 + random() * 0.25).normalize();
-    rotation.setFromUnitVectors(up, lie);
-    matrices.push(new THREE.Matrix4().compose(position, rotation, scale.setScalar(0.7 + random() * 0.7)));
-  }
-  return mesh(repeat(tuft, matrices), fur, { castShadow: false });
+  // Neck, shoulders, ribs, belly, hips and rump, wound around the bed. Each has an angle in degrees, a distance from the
+  // middle, a height, and how tall and wide she is there.
+  const shape = [
+    [82, 0.112, 0.074, 0.04, 0.04],
+    [118, 0.103, 0.07, 0.06, 0.057],
+    [165, 0.098, 0.073, 0.07, 0.066],
+    [220, 0.097, 0.075, 0.076, 0.069],
+    [280, 0.097, 0.077, 0.081, 0.071],
+    [330, 0.092, 0.066, 0.07, 0.062],
+    [362, 0.09, 0.048, 0.042, 0.042],
+  ];
+  const spline = (columns: number[]) =>
+    new THREE.CatmullRomCurve3(
+      shape.map((ring) => new THREE.Vector3(...columns.map((column) => ring[column]))),
+      false,
+      'catmullrom'
+    );
+  const spine = spline([0, 1, 2]);
+  const girth = spline([3, 4]);
+  // Going round in small steps keeps the inside of the curl from creasing.
+  const rings = Array.from({ length: 25 }, (_, index): Ring => {
+    const { x: degrees, y: distance, z: height } = spine.getPoint(index / 24);
+    const { x: rx, y: rz } = girth.getPoint(index / 24);
+    const angle = THREE.MathUtils.degToRad(degrees);
+    return { at: [Math.cos(angle) * distance, height, Math.sin(angle) * distance], rx, rz };
+  });
+  return joint(mesh(loft(rings, { across: [0, 1, 0], radial: 40, steps: 3 }), fur));
 }
 
 function createPaw(fur: THREE.Material) {
@@ -161,7 +146,7 @@ function createHead(fur: THREE.Material) {
     point.set(point.x * 0.052 * cheeks, point.y * 0.042, point.z * 0.046);
   });
   const nose = new THREE.MeshStandardMaterial({ color: '#3a2b2b', roughness: 0.4 });
-  const innerEar = new THREE.MeshStandardMaterial({ color: '#40312f', roughness: 0.9 });
+  const innerEar = new THREE.MeshStandardMaterial({ color: '#2a2022', roughness: 0.9 });
   const eyelid = new THREE.MeshStandardMaterial({ color: '#4b423f', roughness: 0.8 });
   const iris = new THREE.MeshStandardMaterial({
     color: '#d6d23c',
@@ -241,7 +226,11 @@ function createHead(fur: THREE.Material) {
 
 /** The tail is a string of overlapping beads so that it can bend freely. */
 function createTail(fur: THREE.Material) {
-  const shape = new THREE.SphereGeometry(1, 8, 6);
+  // Longer than they are wide, which smooths out the ridges in between, but short enough not to stick out of a bend.
+  const shape = new THREE.SphereGeometry(1, 14, 8).scale(1, 1.45, 1);
+  // The same hairs carry on from one bead to the next.
+  const uv = shape.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 0.5);
   const beads = Array.from({ length: TAIL_BEADS }, () => joint(mesh(shape, fur)));
 
   const points = [
@@ -256,6 +245,8 @@ function createTail(fur: THREE.Material) {
   ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const rest = points.map((point) => point.clone());
   const curve = new THREE.CatmullRomCurve3(points);
+  const up = new THREE.Vector3(0, 1, 0);
+  const direction = new THREE.Vector3();
 
   return {
     group: joint(...beads),
@@ -272,6 +263,7 @@ function createTail(fur: THREE.Material) {
       beads.forEach((bead, index) => {
         const t = index / (TAIL_BEADS - 1);
         curve.getPoint(t, bead.position);
+        bead.quaternion.setFromUnitVectors(up, curve.getTangent(t, direction));
         bead.scale.setScalar(0.021 - t * 0.006);
       });
     },
