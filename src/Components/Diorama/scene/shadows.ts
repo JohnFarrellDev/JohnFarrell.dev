@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 
 import { AT_REST, type BatchedMesh, RIG, type Rig, poseRig } from './batch';
+import { glsl } from './glsl';
 
 type ShadowLight = THREE.DirectionalLight | THREE.SpotLight;
 
 /** How many updates something has to hold still for before its shadow is kept rather than drawn every time. */
 const SETTLES_AFTER = 40;
 
-const vertexShader = /* glsl */ `
+const vertexShader = glsl`
   ${RIG.declarations}
   void main() {
     vec3 transformed = position;
