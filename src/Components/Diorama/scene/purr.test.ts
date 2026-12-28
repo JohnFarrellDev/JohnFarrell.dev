@@ -36,6 +36,29 @@ describe('createPurr', () => {
     expect(AudioContext).not.toHaveBeenCalled();
   });
 
+  it('should have its sound ready soon after the click', () => {
+    vi.useFakeTimers();
+    const source = { connect: vi.fn((node) => node), start: vi.fn() };
+    const createBuffer = vi.fn(() => ({ copyToChannel: vi.fn() }));
+    class FakeAudioContext {
+      sampleRate = RATE;
+      destination = {};
+      createGain = () => ({ gain: { value: 1 }, connect: (node: unknown) => node });
+      createBuffer = createBuffer;
+      createBufferSource = () => source;
+      resume = vi.fn();
+      close = vi.fn();
+    }
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+
+    createPurr().prepare();
+    expect(source.start).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(createBuffer).toHaveBeenCalledWith(1, 1.84 * RATE, RATE);
+    expect(source.start).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('should not break the page when sound is unavailable', () => {
     vi.stubGlobal('AudioContext', undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
