@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 
 import { mesh } from './geometry';
+import { glsl } from './glsl';
 import { WINDOW } from './layout';
 import { createRandom } from './math';
 import { createTree } from './tree';
 
-const vertexShader = /* glsl */ `
+const vertexShader = glsl`
   varying vec2 vPosition;
   void main() {
     vPosition = position.xy;
@@ -13,7 +14,7 @@ const vertexShader = /* glsl */ `
   }
 `;
 
-const fragmentShader = /* glsl */ `
+const fragmentShader = glsl`
   uniform float uNight;
   uniform float uSunset;
   uniform vec3 uTint;

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 
 import { AT_REST, type BatchedMesh, RIG, type Rig } from './batch';
+import { glsl } from './glsl';
 
 const THICKNESS = 3;
 /** Marks the pixels an interactive object covers, so its outline is only drawn around them. 1 is the window. */
 const COVERED = 2;
 const COVERED_PIECE = 3;
 
-const vertexShader = /* glsl */ `
+const vertexShader = glsl`
   uniform vec2 uPixel;
   ${RIG.declarations}
   void main() {
@@ -23,7 +24,7 @@ const vertexShader = /* glsl */ `
   }
 `;
 
-const fragmentShader = /* glsl */ `
+const fragmentShader = glsl`
   uniform vec3 uColour;
   void main() {
     gl_FragColor = vec4(uColour, 1.0);
