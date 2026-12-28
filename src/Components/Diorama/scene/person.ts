@@ -6,7 +6,7 @@ import { AIM_YAW, type BodyPose, FACING_LAMP } from './bodyTimeline';
 import { createChair } from './chair';
 import type { BoardHand } from './chessBoard';
 import { type Foot, type Side, findBody } from './footsteps';
-import { type Vec3, bar, cylinder, deform, joint, loft, mesh, roundedBox } from './geometry';
+import { type Vec3, bar, cylinder, deform, joint, loft, mesh, roundedBox, splitLoft } from './geometry';
 import { CHAIR, LAMP, REMOTE, TRIXIE } from './layout';
 import { createLegs, getHipReach } from './legs';
 import type { Materials } from './materials';
@@ -64,7 +64,7 @@ export function createPerson(materials: Materials) {
   group.add(chair.group, body);
   body.add(legs.group);
 
-  const torso = createTorso(cloth, materials);
+  const { group: torso, moving: hoodie, setHem } = createTorso(cloth, materials);
   const head = createHead(cloth.skin, materials);
   head.group.position.set(0, 0.725, -0.035);
   torso.add(head.group);
@@ -73,7 +73,7 @@ export function createPerson(materials: Materials) {
   const left = createArm(cloth, -1);
   const right = createArm(cloth, 1);
   body.add(left.group, right.group);
-  batch(body, [torso, ...head.moving, ...left.moving, ...right.moving, ...legs.moving]);
+  batch(body, [torso, ...hoodie, ...head.moving, ...left.moving, ...right.moving, ...legs.moving]);
 
   const remote = createRemote(materials);
   group.add(remote.group);
@@ -238,6 +238,7 @@ export function createPerson(materials: Materials) {
     hips.rotation.set(0, gait.spread * -0.13, gait.sway * 0.05);
     legs.update({ feet, hips, stand, feetUp });
     torso.position.copy(hips.position);
+    setHem(stand);
   }
 
   function placeShoulder(side: Side) {
@@ -368,36 +369,43 @@ export function createPerson(materials: Materials) {
 
 export type Cloth = Record<'hoodie' | 'ribbing' | 'jeans' | 'socks' | 'skin', THREE.MeshStandardMaterial>;
 
+/** Where the hoodie starts to bunch up, from his hips. */
+const WAIST = 0.24;
+
 function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials) {
   const torso = new THREE.Group();
-  torso.add(
+  const [below, above] = splitLoft(
+    [
+      { at: [0, -0.03, 0.01], rx: 0.17, rz: 0.125 },
+      { at: [0, 0.08, 0.012], rx: 0.18, rz: 0.13 },
+      { at: [0, WAIST, 0.012], rx: 0.178, rz: 0.122 },
+      { at: [0, 0.39, 0.015], rx: 0.196, rz: 0.12 },
+      { at: [0, 0.485, 0.012], rx: 0.182, rz: 0.098 },
+      { at: [0, 0.54, 0], rx: 0.1, rz: 0.075 },
+    ],
+    2,
+    // Flat at the bottom, so that nothing hangs out below the hem.
+    { squareness: 2.35, radial: 32, dome: [0, 0.8] }
+  );
+  /** Everything below his waist, which bunches up when he sits. The front pocket and its little woven label go with it. */
+  const lower = joint(
+    mesh(below, hoodie),
+    mesh(roundedBox(0.23, 0.13, 0.02, 0.01), hoodie, { position: [0, 0.1, -0.115] }),
+    mesh(roundedBox(0.03, 0.016, 0.004, 0.001), whitePaint, { position: [0.1, 0.03, -0.122] })
+  );
+  const hem = joint(
     mesh(
       loft(
         [
-          { at: [0, -0.03, 0.01], rx: 0.17, rz: 0.125 },
-          { at: [0, 0.08, 0.012], rx: 0.18, rz: 0.13 },
-          { at: [0, 0.24, 0.012], rx: 0.178, rz: 0.122 },
-          { at: [0, 0.39, 0.015], rx: 0.196, rz: 0.12 },
-          { at: [0, 0.485, 0.012], rx: 0.182, rz: 0.098 },
-          { at: [0, 0.54, 0], rx: 0.1, rz: 0.075 },
-        ],
-        // Flat at the bottom, so that nothing hangs out below the hem.
-        { squareness: 2.35, radial: 32, dome: [0, 0.8] }
-      ),
-      hoodie
-    ),
-    mesh(
-      loft(
-        [
-          { at: [0, -0.062, 0.008], rx: 0.17, rz: 0.122 },
-          { at: [0, 0.01, 0.01], rx: 0.18, rz: 0.134 },
+          { at: [0, -0.036, -0.001], rx: 0.17, rz: 0.122 },
+          { at: [0, 0.036, 0.001], rx: 0.18, rz: 0.134 },
         ],
         { squareness: 2.35, radial: 32, dome: 0.1 }
       ),
       ribbing
-    ),
-    mesh(cylinder(0.05, 0.056, 0.13), skin, { position: [0, 0.59, -0.01] })
+    )
   );
+  torso.add(lower, hem, mesh(above, hoodie), mesh(cylinder(0.05, 0.056, 0.13), skin, { position: [0, 0.59, -0.01] }));
 
   // The hood: open at the throat, thick and slouched at the back.
   const collar = deform(new THREE.TorusGeometry(0.09, 0.03, 16, 48).rotateX(Math.PI / 2), (point) => {
@@ -423,7 +431,7 @@ function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials
     )
   );
 
-  // Drawstrings, front pocket and the little woven label.
+  // Drawstrings.
   [-1, 1].forEach((side) => {
     const end = side === 1 ? 0.33 : 0.29;
     torso.add(
@@ -431,11 +439,20 @@ function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials
       mesh(bar([side * 0.042, end, -0.124], [side * 0.042, end - 0.016, -0.124], 0.0055, 6), whitePaint)
     );
   });
-  torso.add(
-    mesh(roundedBox(0.23, 0.13, 0.02, 0.01), hoodie, { position: [0, 0.1, -0.115] }),
-    mesh(roundedBox(0.03, 0.016, 0.004, 0.001), whitePaint, { position: [0.1, 0.03, -0.122] })
-  );
-  return torso;
+
+  return {
+    group: torso,
+    moving: [lower, hem],
+    /** Below his hips when he stands, and resting on his lap when he sits, higher at the front than at the back. */
+    setHem(stand: number) {
+      const length = lerp(0.575, 1, stand);
+      lower.scale.y = length;
+      lower.position.y = WAIST * (1 - length);
+      hem.position.set(0, lerp(0.091, -0.026, stand), 0.009);
+      hem.rotation.x = lerp(0.235, 0, stand);
+      hem.scale.setScalar(lerp(1.03, 1, stand));
+    },
+  };
 }
 
 /** Turns a point on a unit sphere into a point on a head that is facing -z. */
