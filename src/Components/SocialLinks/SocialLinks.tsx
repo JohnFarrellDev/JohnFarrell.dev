@@ -29,7 +29,7 @@ function Links({ styleLinks }: LinksProps) {
             <a
               href={link.url}
               className={cn(
-                'hover:text-primary-600 inline-block text-gray-900 transition duration-500 w-fit',
+                'hover:text-primary-600 dark:text-white dark:hover:text-primary-400 inline-block text-gray-900 transition duration-500 w-fit',
                 styleLinks
               )}
               target="_blank"

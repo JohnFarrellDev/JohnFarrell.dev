@@ -4,7 +4,7 @@ import '@/globals.css';
 
 export default function DefaultPageLayout({ children }: { children: React.ReactNode }) {
   return (
-    <body className="flex min-h-svh flex-col bg-gray-50">
+    <body className="flex min-h-svh flex-col bg-gray-50 dark:bg-dark">
       <Navbar />
       <main className="grow pb-8">{children}</main>
       <Footer />

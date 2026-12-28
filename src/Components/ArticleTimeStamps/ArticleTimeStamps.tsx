@@ -9,8 +9,12 @@ interface ArticleTimeStampsProps {
 export function ArticleTimeStamps({ createdAt, lastUpdated, className }: ArticleTimeStampsProps) {
   return (
     <div className={cn('mx-auto w-fit space-y-1', className)}>
-      <p className="text-base font-bold text-gray-800">Published: {toDisplayDate(createdAt)}</p>
-      {lastUpdated && <p className="text-base font-bold text-gray-800">Last Updated: {toDisplayDate(lastUpdated)}</p>}
+      <p className="text-base font-bold text-gray-800 dark:text-gray-200">Published: {toDisplayDate(createdAt)}</p>
+      {lastUpdated && (
+        <p className="text-base font-bold text-gray-800 dark:text-gray-200">
+          Last Updated: {toDisplayDate(lastUpdated)}
+        </p>
+      )}
     </div>
   );
 }

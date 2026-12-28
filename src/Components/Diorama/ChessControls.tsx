@@ -40,8 +40,8 @@ export function ChessControls({ status, isUsingKeyboard, onRestart, onLeave, onK
       aria-label="Chess game"
       className="pointer-events-none absolute inset-x-0 top-4 z-1 flex flex-col items-center gap-2 px-(--page-padding)"
     >
-      <div className="night:border-white/20 night:bg-night/85 night:text-white pointer-events-auto flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 rounded-[22px] border border-black/10 bg-white/85 py-[4px] pr-[6px] pl-[18px] text-gray-900 shadow-sm backdrop-blur-sm">
-        <p role="status" className="night:text-white mb-0 pr-2 max-sm:w-full max-sm:text-center">
+      <div className="dark:border-white/20 dark:bg-dark/85 dark:text-white pointer-events-auto flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 rounded-[22px] border border-black/10 bg-white/85 py-[4px] pr-[6px] pl-[18px] text-gray-900 shadow-sm backdrop-blur-sm">
+        <p role="status" className="dark:text-white mb-0 pr-2 max-sm:w-full max-sm:text-center">
           {status.message}
         </p>
         <button
@@ -65,7 +65,7 @@ export function ChessControls({ status, isUsingKeyboard, onRestart, onLeave, onK
         aria-label="Chessboard. Use the arrow keys to choose a square and Enter to move."
         onKeyDown={onBoardKey}
         className={cn(
-          'night:bg-night night:text-white sr-only rounded-full bg-white text-gray-900',
+          'dark:bg-dark dark:text-white sr-only rounded-full bg-white text-gray-900',
           showsKeys && 'focus:not-sr-only focus:px-[16px] focus:py-[8px]'
         )}
       >

@@ -73,15 +73,23 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       );
     },
     img: (props) => <img src={props.src} alt={props.alt ?? ''} style={{ maxWidth: '100%', height: 'auto' }} />,
-    p: (props) => <p className="mt-5 max-w-[70ch] text-lg text-pretty text-gray-900">{props.children}</p>,
+    p: (props) => (
+      <p className="mt-5 max-w-[70ch] text-lg text-pretty text-gray-900 dark:text-gray-200">{props.children}</p>
+    ),
     a: (props) => (
       <a className="inline-block" href={props.href}>
         {props.children}
       </a>
     ),
-    ul: (props) => <ul className="mt-5 max-w-[70ch] list-disc pl-6 text-lg text-gray-900">{props.children}</ul>,
-    ol: (props) => <ol className="mt-5 max-w-[70ch] list-decimal pl-6 text-lg text-gray-900">{props.children}</ol>,
+    ul: (props) => (
+      <ul className="mt-5 max-w-[70ch] list-disc pl-6 text-lg text-gray-900 dark:text-gray-200">{props.children}</ul>
+    ),
+    ol: (props) => (
+      <ol className="mt-5 max-w-[70ch] list-decimal pl-6 text-lg text-gray-900 dark:text-gray-200">{props.children}</ol>
+    ),
     li: (props) => <li className="mt-2 text-pretty">{props.children}</li>,
-    code: (props) => <code className="rounded bg-gray-200 px-1.5 py-0.5 text-[0.95em]">{props.children}</code>,
+    code: (props) => (
+      <code className="rounded bg-gray-200 dark:bg-white/10 px-1.5 py-0.5 text-[0.95em]">{props.children}</code>
+    ),
   };
 }

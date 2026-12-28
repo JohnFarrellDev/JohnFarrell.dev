@@ -18,7 +18,7 @@ export function Experience() {
   const { position, startDate, endDate, responsibilities } = jobs[value];
 
   return (
-    <PageWidthContainer className="bg-white">
+    <PageWidthContainer className="bg-white dark:bg-dark-raised">
       <PageContentContainer as="section" className="py-8">
         <Title title="experience" as="h2" />
         <div className="mt-6 lg:grid lg:grid-cols-[200px_1fr] lg:gap-16">
@@ -28,9 +28,9 @@ export function Experience() {
                 key={job.id}
                 onClick={() => setValue(index)}
                 className={cn(
-                  'hover:text-primary-900 cursor-pointer border-none bg-transparent px-0 py-1 text-xl leading-none tracking-(--spacing) capitalize transition-all hover:shadow-[0_2px_var(--clr-primary-900)] lg:hover:shadow-[-2px_0_var(--clr-primary-600)]',
+                  'hover:text-primary-900 dark:hover:text-primary-300 [--line:var(--clr-primary-900)] dark:[--line:var(--clr-primary-400)] cursor-pointer border-none bg-transparent px-0 py-1 text-xl leading-none tracking-(--spacing) capitalize transition-all hover:shadow-[0_2px_var(--line)] lg:hover:shadow-[-2px_0_var(--clr-primary-600)]',
                   {
-                    'text-primary-900 shadow-[0_2px_var(--clr-primary-900)] lg:shadow-[-2px_0_var(--clr-primary-600)]':
+                    'text-primary-900 dark:text-primary-300 shadow-[0_2px_var(--line)] lg:shadow-[-2px_0_var(--clr-primary-600)]':
                       index === value,
                   }
                 )}
@@ -46,7 +46,7 @@ export function Experience() {
               {responsibilities.map((item) => (
                 <div key={item.id} className="flex items-center gap-8">
                   <ChevronRight className="text-primary-600 shrink-0" />
-                  <p className="mb-0 text-gray-600">{item.description}</p>
+                  <p className="mb-0 text-gray-600 dark:text-gray-300">{item.description}</p>
                 </div>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { heroThemeScript } from '@/Utilities/heroTheme';
+import { themeScript } from '@/Utilities/theme';
 import '@/globals.css';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -6,7 +6,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // The script below sets an attribute on <html> before React hydrates.
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: heroThemeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       {children}
     </html>

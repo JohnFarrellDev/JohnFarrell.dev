@@ -1,9 +1,13 @@
 @import 'tailwindcss';
 
-@custom-variant dark (&:is(.dark *));
-
-/* The hero and its navbar have their own day and night, controlled by the light switch in the 3D room. */
-@custom-variant night (&:is([data-hero-theme='dark'] .hero-themed, [data-hero-theme='dark'] .hero-themed *));
+/* Paper is always light. */
+@custom-variant dark {
+  @media not print {
+    &:is([data-theme='dark'] *) {
+      @slot;
+    }
+  }
+}
 
 @layer base {
   *,
@@ -21,7 +25,7 @@
   body {
     font-family: var(--ff-secondary);
     background: var(--clr-white);
-    color: var(--clr-gray-900);
+    color: var(--clr-heading);
     line-height: 1.5;
     font-size: 0.875rem;
   }
@@ -58,7 +62,7 @@
   }
   p {
     margin-bottom: 1rem;
-    color: var(--clr-gray-700);
+    color: var(--clr-text);
   }
   @media screen and (min-width: 800px) {
     h1 {
@@ -82,6 +86,16 @@
     h4 {
       line-height: 1;
     }
+  }
+
+  /* Anything that is light in both themes has to be a `.paper`, to get the colours for text on a light background. */
+  :root,
+  .paper {
+    color-scheme: light;
+    --clr-heading: var(--clr-gray-900);
+    --clr-text: var(--clr-gray-700);
+    --clr-link: hsl(240, 100%, 47%);
+    --clr-link-hover: hsl(240, 100%, 27%);
   }
 
   :root {
@@ -134,10 +148,8 @@
     --clr-gray-900: hsl(209, 61%, 16%);
 
     --article-yellow: hsl(28, 100%, 92%);
-    --clr-night: hsl(210, 58%, 9%);
-
-    --clr-link: hsl(240, 100%, 47%);
-    --clr-link-hover: hsl(240, 100%, 27%);
+    --clr-dark: hsl(210, 58%, 9%);
+    --clr-dark-raised: hsl(210, 45%, 14%);
 
     --ff-primary: 'Roboto', sans-serif;
     --ff-secondary: 'Open Sans', sans-serif;
@@ -151,31 +163,39 @@
     --fixed-width: 700px;
   }
 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+  @media not print {
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --clr-heading: var(--clr-gray-50);
+      --clr-text: var(--clr-gray-200);
+      --clr-link: hsl(207, 100%, 72%);
+      --clr-link-hover: hsl(207, 100%, 84%);
+
+      --background: 210 58% 9%;
+      --foreground: 210 40% 98%;
+      --card: 210 45% 14%;
+      --card-foreground: 210 40% 98%;
+      --popover: 210 45% 14%;
+      --popover-foreground: 210 40% 98%;
+      --primary: 210 40% 98%;
+      --primary-foreground: 222.2 47.4% 11.2%;
+      --secondary: 217.2 32.6% 17.5%;
+      --secondary-foreground: 210 40% 98%;
+      --muted: 217.2 32.6% 17.5%;
+      --muted-foreground: 215 20.2% 65.1%;
+      --accent: 217.2 32.6% 17.5%;
+      --accent-foreground: 210 40% 98%;
+      --destructive: 0 62.8% 30.6%;
+      --destructive-foreground: 210 40% 98%;
+      --border: 217.2 32.6% 17.5%;
+      --input: 217.2 32.6% 17.5%;
+      --ring: 212.7 26.8% 83.9%;
+      --chart-1: 220 70% 50%;
+      --chart-2: 160 60% 45%;
+      --chart-3: 30 80% 55%;
+      --chart-4: 280 65% 60%;
+      --chart-5: 340 75% 55%;
+    }
   }
 }
 
@@ -209,7 +229,8 @@
   --color-gray-50: var(--clr-gray-50);
 
   --color-article-yellow: var(--article-yellow);
-  --color-night: var(--clr-night);
+  --color-dark: var(--clr-dark);
+  --color-dark-raised: var(--clr-dark-raised);
   --color-link: var(--clr-link);
   --color-link-hover: var(--clr-link-hover);
   --color-background: hsl(var(--background));
@@ -248,7 +269,7 @@
   --radius-sm: calc(var(--radius) - 4px);
 }
 
-/* The colour behind the hero right now, including on the way between day and night. Registered so that it can fade. */
+/* The colour behind the hero right now, including on the way between light and dark. Registered so that it can fade. */
 @property --hero-colour {
   syntax: '<color>';
   inherits: true;
@@ -262,19 +283,19 @@
   initial-value: 0%;
 }
 
-.hero-themed {
+.hero-colours {
   --hero-colour: var(--color-primary-100);
   --hero-border: 0%;
 
-  @variant night {
-    --hero-colour: var(--color-night);
+  @variant dark {
+    --hero-colour: var(--color-dark);
     --hero-border: 100%;
   }
 }
 
 /*
- * Keeps text readable when the 3D room is turned or zoomed underneath it, without showing when it is not. By day the room
- * is blurred behind it, with soft edges, and by night the text has a border.
+ * Keeps text readable when the 3D room is turned or zoomed underneath it, without showing when it is not. In light mode
+ * the room is blurred behind it, with soft edges, and in dark mode the text has a border.
  */
 .hero-legible {
   position: relative;
@@ -293,7 +314,7 @@
     mask-composite: intersect;
   }
 
-  @variant night {
+  @variant dark {
     &::before {
       opacity: 0;
     }
@@ -307,28 +328,42 @@
   }
 }
 
-/* While the sky changes, the page changes at the same pace. */
-[data-hero-shifting] .hero-themed,
-[data-hero-shifting] .hero-themed * {
+/* The page changes at the same pace as the sky in the 3D room, or quickly when the room has nothing to do with it. */
+[data-theme-fade='slow'] {
+  --fade: 3s;
+}
+
+[data-theme-fade='quick'] {
+  --fade: 0.3s;
+}
+
+[data-theme-fade] body,
+[data-theme-fade] body * {
+  transition-property: background-color, border-color, fill, transform, opacity;
+  transition-duration: var(--fade), var(--fade), var(--fade), 0.3s, 0.3s;
+}
+
+/* Text without a colour of its own follows whatever it is inside of. Fading that as well would make it lag behind. */
+[data-theme-fade] :is(body, p, a, [class*='dark:text-']) {
   transition-property: color, background-color, border-color, fill, transform, opacity;
-  transition-duration: 3s, 3s, 3s, 3s, 0.3s, 0.3s;
+  transition-duration: var(--fade), var(--fade), var(--fade), var(--fade), 0.3s, 0.3s;
 }
 
 /* Everything inside inherits these as they change, so only the outermost element fades them. */
-[data-hero-shifting] .hero-themed {
+[data-theme-fade] .hero-colours {
   transition-property: color, background-color, border-color, --hero-colour, --hero-border;
-  transition-duration: 3s;
+  transition-duration: var(--fade);
 }
 
-[data-hero-shifting] .hero-legible::before {
-  transition: opacity 3s;
+[data-theme-fade] .hero-legible::before {
+  transition: opacity var(--fade);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-hero-shifting] .hero-themed,
-  [data-hero-shifting] .hero-themed *,
-  [data-hero-shifting] .hero-legible::before {
-    transition: none;
+  [data-theme-fade] body,
+  [data-theme-fade] body *,
+  [data-theme-fade] .hero-legible::before {
+    transition: none !important;
   }
 }
 

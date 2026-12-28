@@ -143,7 +143,7 @@ const songs: SongInformation[] = [
 
 export function SongTrackers() {
   return (
-    <PageWidthContainer className="my-6 bg-slate-50 py-6">
+    <PageWidthContainer className="my-6 bg-slate-50 dark:bg-dark-raised py-6">
       <PageContentContainer>
         <Table>
           <TableHeader>
@@ -169,7 +169,7 @@ export function SongTrackers() {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <Music className="mr-2 h-4 w-4 text-black" />
+                      <Music className="mr-2 h-4 w-4 text-black dark:text-white" />
                       View Sheet
                     </a>
                   </Button>
@@ -188,7 +188,7 @@ export function SongTrackers() {
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            <Youtube className="mr-2 h-4 w-4 text-red-600" />
+                            <Youtube className="mr-2 h-4 w-4 text-red-600 dark:text-red-400" />
                             Watch
                           </a>
                         </Button>

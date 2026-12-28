@@ -17,7 +17,7 @@ export function TableOfContents({ content }: TableOfContentsProps) {
   const [showContents, setShowContents] = useState(true);
 
   return (
-    <div className="mt-4 w-fit border border-gray-500 bg-gray-100 p-4">
+    <div className="mt-4 w-fit border border-gray-500 bg-gray-100 dark:bg-dark-raised p-4">
       <TableOfContentsContainer showContents={showContents} setShowContents={setShowContents} />
       {showContents && (
         <ul>
