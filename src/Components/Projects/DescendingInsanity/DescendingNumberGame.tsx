@@ -162,7 +162,11 @@ function GameOver({
     <>
       {gameOverMessage}
       <div className="mb-2 flex justify-center gap-4">
-        <button className="bg-green-300 p-2 hover:bg-green-400" onClick={handleRestartGame} ref={resetGameRef}>
+        <button
+          className="bg-green-300 dark:text-gray-900 p-2 hover:bg-green-400"
+          onClick={handleRestartGame}
+          ref={resetGameRef}
+        >
           {gameOverButtonMessage}
         </button>
         <ShareButton shareMessage={shareMessage} />
@@ -261,7 +265,10 @@ function ShareButton({
 
   return (
     <>
-      <button onClick={handleShare} className="flex gap-2 bg-blue-300 p-2 text-center hover:bg-blue-400">
+      <button
+        onClick={handleShare}
+        className="flex gap-2 bg-blue-300 dark:text-gray-900 p-2 text-center hover:bg-blue-400"
+      >
         <Copy />
         Share Results
       </button>
@@ -292,10 +299,13 @@ function Slot({ index, slotValue, disabled, slotFail, handleClick, handleKeyDown
         type="button"
         onClick={() => handleClick(index)}
         onKeyDown={handleKeyDown}
-        className={cn('block w-[150px] rounded-sm border border-zinc-200 bg-zinc-200 disabled:bg-zinc-400', {
-          'bg-red-500': slotFail,
-          'disabled:bg-red-500': slotFail,
-        })}
+        className={cn(
+          'block w-[150px] rounded-sm border border-zinc-200 bg-zinc-200 dark:text-gray-900 disabled:bg-zinc-400',
+          {
+            'bg-red-500': slotFail,
+            'disabled:bg-red-500': slotFail,
+          }
+        )}
         value={slotValue ?? ''}
         disabled={disabled}
       />

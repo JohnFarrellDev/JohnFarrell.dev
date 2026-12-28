@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import type { HeroTheme } from '@/Utilities/heroTheme';
+import type { Theme } from '@/Utilities/theme';
 
 import { batch, createSamples, drawLast } from './batch';
 import { createCat } from './cat';
@@ -32,10 +32,10 @@ interface DioramaOptions {
   /** The part of the page that the room should fill. */
   stage?: HTMLElement;
   /** Asked for once the room has been built, as it could have changed by then. */
-  getTheme: () => HeroTheme;
+  getTheme: () => Theme;
   reducedMotion: boolean;
   /** Called at the moment the remote is pressed, so that the page can change along with the room. */
-  onThemeShown: (theme: HeroTheme) => void;
+  onThemeShown: (theme: Theme) => void;
   /** Called when something that controls the light is clicked. The page answers with `setTheme`. */
   onThemeToggled: () => void;
   /** Called as a game of chess goes on, and with null once it has been left. */
@@ -557,9 +557,10 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
   controls.update();
 
   return {
-    /** Asks John to change the light. The room catches up once the remote has been pressed. */
-    setTheme(theme: HeroTheme) {
+    /** Asks John to change the light, unless nobody would see it. The room catches up once the remote has been pressed. */
+    setTheme(theme: Theme) {
       wantedTheme = theme;
+      if (!isRunning) showTheme();
       keepDrawing();
     },
     moveCamera(move: CameraMove) {

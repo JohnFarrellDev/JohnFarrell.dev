@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExtern
 import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
 import { cn } from '@/Utilities/cn';
-import { getHeroTheme, selectHeroTheme, showHeroTheme, subscribeToHeroTheme } from '@/Utilities/heroTheme';
+import { getTheme, presentTheme, showTheme, subscribeToTheme, toggleTheme } from '@/Utilities/theme';
 
 import { CameraControls } from './CameraControls';
 import { ChessControls } from './ChessControls';
@@ -49,11 +49,12 @@ export function Diorama({ intro, links }: DioramaProps) {
   const [isUsingKeyboard, setIsUsingKeyboard] = useState(false);
   const isReady = status === 'ready';
   const leaveChess = useCallback(() => scene.current?.leaveChess(), []);
-  const theme = useSyncExternalStore(subscribeToHeroTheme, getHeroTheme, () => 'light' as const);
+  const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => 'light' as const);
 
   useEffect(() => {
     let isCancelled = false;
     let stopObserving = () => {};
+    let stopPresenting = () => {};
 
     async function load() {
       // Three.js is by far the largest thing on the page, so it waits until the text is already usable.
@@ -64,10 +65,10 @@ export function Diorama({ intro, links }: DioramaProps) {
 
       const created = await createDiorama(canvas.current, {
         stage: stage.current,
-        getTheme: getHeroTheme,
+        getTheme,
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-        onThemeShown: (shown) => showHeroTheme(shown),
-        onThemeToggled: () => toggleTheme(scene.current),
+        onThemeShown: (shown) => showTheme(shown, { fade: 'slow' }),
+        onThemeToggled: toggleTheme,
         onChessChanged: setChess,
       });
       if (isCancelled) {
@@ -75,6 +76,9 @@ export function Diorama({ intro, links }: DioramaProps) {
         return;
       }
       scene.current = created;
+      stopPresenting = presentTheme(created.setTheme);
+      // It may have changed while the room was being built.
+      created.setTheme(getTheme());
       await created.prepare();
       if (isCancelled || !container.current || !stage.current) return;
       stopObserving = observe(container.current, stage.current, created);
@@ -91,9 +95,9 @@ export function Diorama({ intro, links }: DioramaProps) {
       isCancelled = true;
       previous.current = loading;
       stopObserving();
+      stopPresenting();
       scene.current?.dispose();
       scene.current = null;
-      showHeroTheme(getHeroTheme(), { instantly: true });
     };
   }, []);
 
@@ -143,7 +147,7 @@ export function Diorama({ intro, links }: DioramaProps) {
             }}
             onBlur={() => scene.current?.highlight(null)}
             className={cn(
-              'night:bg-night night:text-white sr-only z-1 rounded-full bg-white text-gray-900 focus:not-sr-only focus:absolute focus:right-6 focus:bottom-20 focus:px-[16px] focus:py-[10px]',
+              'dark:bg-dark dark:text-white sr-only z-1 rounded-full bg-white text-gray-900 focus:not-sr-only focus:absolute focus:right-6 focus:bottom-20 focus:px-[16px] focus:py-[10px]',
               className
             )}
           >
@@ -154,7 +158,7 @@ export function Diorama({ intro, links }: DioramaProps) {
         {status === 'loading' && (
           <p
             role="status"
-            className="night:border-white/20 night:bg-night/75 night:text-white mb-0 flex h-[44px] items-center gap-[10px] rounded-full border border-black/10 bg-white/70 px-[18px] text-gray-900 shadow-sm"
+            className="dark:border-white/20 dark:bg-dark/75 dark:text-white mb-0 flex h-[44px] items-center gap-[10px] rounded-full border border-black/10 bg-white/70 px-[18px] text-gray-900 shadow-sm"
           >
             <span
               aria-hidden
@@ -169,18 +173,10 @@ export function Diorama({ intro, links }: DioramaProps) {
             onReset={() => scene.current?.resetCamera()}
           />
         )}
-        <ThemeToggle isDark={theme === 'dark'} onToggle={() => toggleTheme(scene.current)} />
+        <ThemeToggle isDark={theme === 'dark'} onToggle={toggleTheme} />
       </div>
     </div>
   );
-}
-
-/** John changes the light in the room, and the page follows. Without a room it changes straight away. */
-function toggleTheme(scene: Scene | null) {
-  const next = getHeroTheme() === 'dark' ? 'light' : 'dark';
-  selectHeroTheme(next);
-  if (scene) scene.setTheme(next);
-  else showHeroTheme(next);
 }
 
 /** Keeps the scene the right size and only animates it while somebody can see it. */

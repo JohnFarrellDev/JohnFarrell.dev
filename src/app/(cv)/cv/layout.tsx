@@ -4,7 +4,7 @@ import '@/globals.css';
 
 export default function CvLayout({ children }: { children: React.ReactNode }) {
   return (
-    <body className="flex min-h-svh flex-col bg-gray-50 print:bg-white">
+    <body className="flex min-h-svh flex-col bg-gray-50 dark:bg-dark print:bg-white">
       <div className="print:hidden">
         <Navbar />
       </div>
