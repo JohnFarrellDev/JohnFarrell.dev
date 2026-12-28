@@ -20,11 +20,9 @@ const CLUMPS: [number, number, number, number][] = [
 /** The tree outside. `windowOnly` is what stops it from being seen anywhere but through the window. */
 export function createTree(windowOnly: THREE.MeshStandardMaterialParameters) {
   const tree = new THREE.Group();
-  // Leaves can be seen from both sides, and everything having the same two sides is what lets it be drawn in one go.
-  const side = THREE.DoubleSide;
-  const bark = new THREE.MeshStandardMaterial({ color: '#6f5440', roughness: 1, side });
-  const foliage = new THREE.MeshStandardMaterial({ color: '#4f8a3a', roughness: 0.95, side });
-  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side });
+  const bark = new THREE.MeshStandardMaterial({ color: '#6f5440', roughness: 1 });
+  const foliage = new THREE.MeshStandardMaterial({ color: '#4f8a3a', roughness: 0.95 });
+  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const hidden = { castShadow: false, receiveShadow: false };
 
   const addBranch = (from: Vec3, middle: Vec3, to: Vec3, radius: number) =>

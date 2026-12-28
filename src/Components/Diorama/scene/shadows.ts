@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { type BatchedMesh, RIG, type Rig, poseRig } from './batch';
+import { AT_REST, type BatchedMesh, RIG, type Rig, poseRig } from './batch';
 
 type ShadowLight = THREE.DirectionalLight | THREE.SpotLight;
 
@@ -8,20 +8,12 @@ type ShadowLight = THREE.DirectionalLight | THREE.SpotLight;
 const SETTLES_AFTER = 20;
 
 const vertexShader = /* glsl */ `
-  #ifdef RIGGED
-    ${RIG.declarations}
-  #endif
+  ${RIG.declarations}
   void main() {
     vec3 transformed = position;
-    #ifdef RIGGED
-      ${RIG.rows}
-      ${RIG.position}
-    #endif
-    vec4 local = vec4(transformed, 1.0);
-    #ifdef USE_INSTANCING
-      local = instanceMatrix * local;
-    #endif
-    gl_Position = projectionMatrix * modelViewMatrix * local;
+    ${RIG.rows}
+    ${RIG.position}
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
   }
 `;
 
@@ -32,7 +24,7 @@ interface Caster {
   geometry: THREE.BufferGeometry | null;
   rig: Rig | null;
   /** Where it was in the last update. */
-  previous: Float32Array;
+  previous: THREE.Matrix4;
   version: number;
   isShown: boolean;
   isMoving: boolean;
@@ -72,8 +64,7 @@ export function createShadows(
       fragmentShader: 'void main() {}',
       side,
       colorWrite: false,
-      defines: rig ? { RIGGED: '', ...rig.defines } : {},
-      uniforms: rig ? { uParts: rig.uParts } : {},
+      uniforms: { uPose: { value: rig?.pose ?? AT_REST } },
     });
     materials.push(material);
     return material;
@@ -86,13 +77,7 @@ export function createShadows(
     const sides = (['back', 'both'] as const).filter((side) => !ranges || ranges[side].count > 0);
     const copies = (ranges ? sides : [getSide(source)]).map((side) => {
       const material = rig ? createMaterial(side === 'back' ? THREE.BackSide : THREE.DoubleSide, rig) : plain[side];
-      let copy = new THREE.Mesh(new THREE.BufferGeometry(), material);
-      if (source instanceof THREE.InstancedMesh) {
-        const instanced = new THREE.InstancedMesh(copy.geometry, material, 0);
-        instanced.instanceMatrix = source.instanceMatrix;
-        instanced.count = source.count;
-        copy = instanced;
-      }
+      const copy = new THREE.Mesh(new THREE.BufferGeometry(), material);
       copy.userData = { side };
       copy.matrixWorld = source.matrixWorld;
       copy.matrixAutoUpdate = false;
@@ -102,14 +87,21 @@ export function createShadows(
       return copy;
     });
     if (copies.length === 0) return;
-    const previous = new Float32Array(rig ? rig.uParts.value.length : 16);
-    const caster = { source, copies, geometry: null, rig, previous, version: 0, isShown: true, isMoving: false };
-    casters.push({ ...caster, stillFor: 0 });
+    casters.push({
+      source,
+      copies,
+      geometry: null,
+      rig,
+      previous: new THREE.Matrix4(),
+      version: 0,
+      isShown: true,
+      isMoving: false,
+      stillFor: 0,
+    });
   }
 
   scene.traverse((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
-    if (object.userData.casters || (object instanceof THREE.InstancedMesh && object.castShadow)) addCaster(object);
+    if (object instanceof THREE.Mesh && object.userData.casters) addCaster(object);
   });
   unseen.forEach((mesh) => {
     mesh.updateMatrixWorld();
@@ -147,19 +139,16 @@ export function createShadows(
     });
   }
 
-  function hasMoved({ source, rig, previous }: Caster) {
-    if (rig) poseRig(rig);
-    const current = rig ? rig.uParts.value : source.matrixWorld.elements;
-    const length = rig ? rig.parts.length * 12 : 16;
-    let isDifferent = false;
-    for (let i = 0; i < length; i++) {
-      // Both are stored with the same precision, or they would never be equal.
-      const value = Math.fround(current[i]);
-      if (previous[i] === value) continue;
-      previous[i] = value;
-      isDifferent = true;
+  function hasMoved(caster: Caster) {
+    const { source, rig, previous, version } = caster;
+    if (rig) {
+      poseRig(rig);
+      caster.version = rig.version;
+      return caster.version !== version;
     }
-    return isDifferent;
+    if (previous.equals(source.matrixWorld)) return false;
+    previous.copy(source.matrixWorld);
+    return true;
   }
 
   function findMoving() {
@@ -167,12 +156,11 @@ export function createShadows(
     casters.forEach((caster) => {
       const { source } = caster;
       const isNew = caster.geometry !== source.geometry;
-      const version = source instanceof THREE.InstancedMesh ? source.instanceMatrix.version : 0;
       const isShown = isVisible(source);
-      const isDifferent = hasMoved(caster) || version !== caster.version;
+      const isDifferent = hasMoved(caster);
       if (isNew) shareGeometry(caster);
       if (isShown !== caster.isShown || (isNew && !caster.isMoving)) hasSettledChanged = true;
-      Object.assign(caster, { version, isShown });
+      caster.isShown = isShown;
 
       caster.stillFor = isDifferent ? 0 : caster.stillFor + 1;
       const isMoving = !isNew && (isDifferent || (caster.isMoving && caster.stillFor < SETTLES_AFTER));

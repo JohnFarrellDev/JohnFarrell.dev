@@ -14,18 +14,15 @@ export function createCat() {
   group.scale.setScalar(1.16);
   const fur = new THREE.MeshStandardMaterial({ color: '#1c1817', roughness: 0.72 });
 
-  // The tail bends, so it is drawn by itself.
-  const tailFur = fur.clone();
   const body = createBody(fur);
   const head = createHead(fur);
-  const tail = createTail(tailFur);
+  const tail = createTail(fur);
   // Larger than she is, because she is small on the screen and never quite still.
   const touchArea = new THREE.Mesh(new THREE.SphereGeometry(0.24), new THREE.MeshBasicMaterial({ visible: false }));
   touchArea.position.set(0, 0.08, 0.04);
-  group.add(body, head.group, createPaw(fur), touchArea);
+  group.add(body, head.group, createPaw(fur), tail.group, touchArea);
   // Whiskers and eyes are left out of the outline, along with anything else that is not fur.
-  const [coat] = batch(group, [body, ...head.moving]);
-  group.add(tail.beads);
+  const [coat] = batch(group, [body, ...head.moving, ...tail.beads]);
 
   const random = createRandom(31);
   let awake = 0;
@@ -40,7 +37,7 @@ export function createCat() {
   return {
     group,
     touchArea,
-    outline: createOutline([coat, tail.beads]),
+    outline: createOutline([coat]),
     /** Something happened in the room, such as the light being switched on. */
     disturb(time: number) {
       wakeUntil = time + 4;
@@ -244,10 +241,8 @@ function createHead(fur: THREE.Material) {
 
 /** The tail is a string of overlapping beads so that it can bend freely. */
 function createTail(fur: THREE.Material) {
-  const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), fur, TAIL_BEADS);
-  beads.castShadow = true;
-  beads.receiveShadow = true;
-  beads.frustumCulled = false;
+  const shape = new THREE.SphereGeometry(1, 8, 6);
+  const beads = Array.from({ length: TAIL_BEADS }, () => joint(mesh(shape, fur)));
 
   const points = [
     [0.09, 0.05, 0.01],
@@ -261,10 +256,9 @@ function createTail(fur: THREE.Material) {
   ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const rest = points.map((point) => point.clone());
   const curve = new THREE.CatmullRomCurve3(points);
-  const position = new THREE.Vector3();
-  const matrix = new THREE.Matrix4();
 
   return {
+    group: joint(...beads),
     beads,
     update(time: number, flick: number) {
       points.forEach((point, index) => {
@@ -275,14 +269,11 @@ function createTail(fur: THREE.Material) {
         point.y += looseness * looseness * (Math.sin(time * 0.7) * 0.007 + flick * 0.035);
         point.z += looseness * looseness * flick * 0.03;
       });
-      for (let i = 0; i < TAIL_BEADS; i++) {
-        const t = i / (TAIL_BEADS - 1);
-        curve.getPoint(t, position);
-        const radius = 0.021 - t * 0.006;
-        matrix.makeScale(radius, radius, radius).setPosition(position);
-        beads.setMatrixAt(i, matrix);
-      }
-      beads.instanceMatrix.needsUpdate = true;
+      beads.forEach((bead, index) => {
+        const t = index / (TAIL_BEADS - 1);
+        curve.getPoint(t, bead.position);
+        bead.scale.setScalar(0.021 - t * 0.006);
+      });
     },
   };
 }
