@@ -34,6 +34,19 @@ export function createFuzzTexture(repeat: [number, number], seed = 1) {
   return toTexture(canvas, repeat, false);
 }
 
+/** Short, fine hairs lying side by side. They run along the length of whatever they are on. */
+export function createFurTexture(repeat: [number, number]) {
+  const { canvas, context } = createCanvas(256, 256);
+  const random = createRandom(8);
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5200; i++) {
+    context.fillStyle = `rgba(${random() > 0.5 ? '255, 255, 255' : '0, 0, 0'}, ${0.08 + random() * 0.2})`;
+    context.fillRect(Math.floor(random() * 256), random() * 256, 1 + Math.floor(random() * 2), 14 + random() * 40);
+  }
+  return toTexture(canvas, repeat, false);
+}
+
 export function createCarpetTexture() {
   const { canvas, context } = createCanvas(512, 512);
   const random = createRandom(7);
