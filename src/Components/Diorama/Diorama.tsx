@@ -1,16 +1,15 @@
 'use client';
 
-import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
 import { cn } from '@/Utilities/cn';
-import { getTheme, presentTheme, showTheme, subscribeToTheme, toggleTheme } from '@/Utilities/theme';
+import { getTheme, presentTheme, showTheme, toggleTheme } from '@/Utilities/theme';
 
 import { CameraControls } from './CameraControls';
 import { ChessControls } from './ChessControls';
 import { DioramaSkeleton } from './DioramaSkeleton';
-import { ThemeToggle } from './ThemeToggle';
 import type { ChessStatus } from './scene/chessMatch';
 import type { Diorama as Scene, Target } from './scene/createDiorama';
 
@@ -49,7 +48,6 @@ export function Diorama({ intro, links }: DioramaProps) {
   const [isUsingKeyboard, setIsUsingKeyboard] = useState(false);
   const isReady = status === 'ready';
   const leaveChess = useCallback(() => scene.current?.leaveChess(), []);
-  const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => 'light' as const);
 
   useEffect(() => {
     let isCancelled = false;
@@ -173,7 +171,6 @@ export function Diorama({ intro, links }: DioramaProps) {
             onReset={() => scene.current?.resetCamera()}
           />
         )}
-        <ThemeToggle isDark={theme === 'dark'} onToggle={toggleTheme} />
       </div>
     </div>
   );
