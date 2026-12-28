@@ -248,9 +248,33 @@
   --radius-sm: calc(var(--radius) - 4px);
 }
 
+/* The colour behind the hero right now, including on the way between day and night. Registered so that it can fade. */
+@property --hero-colour {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* How visible the border around the text is. */
+@property --hero-border {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+.hero-themed {
+  --hero-colour: var(--color-primary-100);
+  --hero-border: 0%;
+
+  @variant night {
+    --hero-colour: var(--color-night);
+    --hero-border: 100%;
+  }
+}
+
 /*
  * Keeps text readable when the 3D room is turned or zoomed underneath it, without showing when it is not. By day the room
- * is blurred behind it, with soft edges, and by night the text has a border in the colour of the hero.
+ * is blurred behind it, with soft edges, and by night the text has a border.
  */
 .hero-legible {
   position: relative;
@@ -261,35 +285,49 @@
     position: absolute;
     z-index: -1;
     inset: -20px -48px;
-    background: --alpha(var(--color-primary-100) / 50%);
+    background: --alpha(var(--hero-colour) / 50%);
     backdrop-filter: blur(10px);
     mask:
       linear-gradient(to right, transparent, #000 48px calc(100% - 48px), transparent),
       linear-gradient(transparent, #000 24px calc(100% - 24px), transparent);
     mask-composite: intersect;
-    transition: opacity 0.5s;
   }
 
   @variant night {
-    filter: drop-shadow(2px 0 var(--color-night)) drop-shadow(-2px 0 var(--color-night))
-      drop-shadow(0 2px var(--color-night)) drop-shadow(0 -2px var(--color-night));
-
     &::before {
       opacity: 0;
     }
+  }
+
+  /* On the text itself, as a filter around the blur would stop it from reaching the room. */
+  & > * {
+    --border: color-mix(in srgb, var(--hero-colour) var(--hero-border), transparent);
+    filter: drop-shadow(2px 0 var(--border)) drop-shadow(-2px 0 var(--border)) drop-shadow(0 2px var(--border))
+      drop-shadow(0 -2px var(--border));
   }
 }
 
 /* While the sky changes, the page changes at the same pace. */
 [data-hero-shifting] .hero-themed,
 [data-hero-shifting] .hero-themed * {
-  transition-property: color, background-color, border-color, fill, filter, transform, opacity;
-  transition-duration: 3s, 3s, 3s, 3s, 3s, 0.3s, 0.3s;
+  transition-property: color, background-color, border-color, fill, transform, opacity;
+  transition-duration: 3s, 3s, 3s, 3s, 0.3s, 0.3s;
+}
+
+/* Everything inside inherits these as they change, so only the outermost element fades them. */
+[data-hero-shifting] .hero-themed {
+  transition-property: color, background-color, border-color, --hero-colour, --hero-border;
+  transition-duration: 3s;
+}
+
+[data-hero-shifting] .hero-legible::before {
+  transition: opacity 3s;
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-hero-shifting] .hero-themed,
-  [data-hero-shifting] .hero-themed * {
+  [data-hero-shifting] .hero-themed *,
+  [data-hero-shifting] .hero-legible::before {
     transition: none;
   }
 }
