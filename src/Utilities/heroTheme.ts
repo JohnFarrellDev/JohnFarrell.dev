@@ -7,9 +7,9 @@ const SHIFT_DURATION = 3500;
  * Runs before the first paint, so visitors who prefer dark never see a flash of the light hero.
  * Only elements inside `.hero-themed` respond to the attribute (see the `night` variant in globals.css).
  */
-export const heroThemeScript = `(function () {
-  var theme;
-  try { theme = localStorage.getItem('${STORAGE_KEY}'); } catch (error) {}
+export const heroThemeScript = `(() => {
+  let theme;
+  try { theme = localStorage.getItem('${STORAGE_KEY}'); } catch {}
   if (theme !== 'light' && theme !== 'dark') {
     theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
