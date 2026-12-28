@@ -174,29 +174,31 @@ function createCurtain(curtainWidth: number, top: number, seed: number) {
 
 function createLamp(materials: Materials) {
   const group = new THREE.Group();
-  const shade = new THREE.MeshStandardMaterial({
-    color: '#f7ead2',
-    emissive: '#ffb765',
-    emissiveIntensity: 0,
-    roughness: 0.9,
-    side: THREE.DoubleSide,
-  });
+  const fabric = { color: '#f7ead2', emissive: '#ffb765', emissiveIntensity: 0, roughness: 0.9 };
+  const shade = new THREE.MeshStandardMaterial(fabric);
+  const lining = new THREE.MeshStandardMaterial({ ...fabric, emissive: '#ffc27a' });
   const bulb = new THREE.MeshStandardMaterial({ color: '#fff6e4', emissive: '#ffd9a0', emissiveIntensity: 0 });
   const metal = materials.blackMetal;
   // The light source sits inside the shade, which would otherwise shut it in.
   const inShade = (y: number, geometry: THREE.BufferGeometry, material: THREE.Material) =>
     mesh(geometry, material, { position: [0, LAMP.y + y, 0], castShadow: false });
 
+  const outside = new THREE.CylinderGeometry(0.14, 0.21, 0.24, 40, 1, true);
+  // The room's light shines from the bulb in one direction, which this close would burn a hard white patch into the
+  // shade. So the inside can be seen from within, but keeps facing outwards where that light never reaches it.
+  const inside = outside.clone();
+  inside.index!.array.reverse();
+
   group.position.set(LAMP.x, 0, LAMP.z);
   group.add(
     mesh(cylinder(0.14, 0.14, 0.022), metal, { position: [0, 0.011, 0] }),
     mesh(cylinder(0.011, 0.011, LAMP.y - 0.06), metal, { position: [0, (LAMP.y - 0.06) / 2, 0] }),
     inShade(-0.06, cylinder(0.02, 0.02, 0.06), metal),
-    inShade(0, new THREE.CylinderGeometry(0.14, 0.21, 0.24, 40, 1, true), shade),
+    inShade(0, outside, shade),
+    inShade(0, inside, lining),
     inShade(0, new THREE.SphereGeometry(0.045, 20, 14), bulb),
     inShade(0.12, new THREE.TorusGeometry(0.14, 0.004, 8, 40).rotateX(Math.PI / 2), shade),
-    inShade(-0.12, new THREE.TorusGeometry(0.21, 0.004, 8, 48).rotateX(Math.PI / 2), shade),
-    inShade(0.11, bar([-0.14, 0, 0], [0.14, 0, 0], 0.003), metal)
+    inShade(-0.12, new THREE.TorusGeometry(0.21, 0.004, 8, 48).rotateX(Math.PI / 2), shade)
   );
   // The whole lamp can be clicked, but not the empty space either side of its stand.
   const silhouette = [
@@ -223,6 +225,7 @@ function createLamp(materials: Materials) {
     outline,
     setBrightness(brightness: number) {
       shade.emissiveIntensity = brightness * 0.85;
+      lining.emissiveIntensity = brightness * 1.5;
       bulb.emissiveIntensity = brightness * 3;
     },
   };
