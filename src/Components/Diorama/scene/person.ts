@@ -238,7 +238,6 @@ export function createPerson(materials: Materials) {
     hips.rotation.set(0, gait.spread * -0.13, gait.sway * 0.05);
     legs.update({ feet, hips, stand, feetUp });
     torso.position.copy(hips.position);
-    setHem(stand);
   }
 
   function placeShoulder(side: Side) {
@@ -305,6 +304,7 @@ export function createPerson(materials: Materials) {
         // Leaning into the turn, with his shoulders staying more level than his hips.
         gait.sway * -0.02 + gait.turning * gait.speed * 0.025 - raise * 0.03
       );
+      setHem(stand, -torso.rotation.x);
       torso.scale.set(1, 1 + Math.sin(time * 1.4) * 0.004, 1 + Math.sin(time * 1.4) * 0.012);
 
       const typingNod = Math.sin(time * 2.1) * 0.012 * typing;
@@ -387,11 +387,10 @@ function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials
     // Flat at the bottom, so that nothing hangs out below the hem.
     { squareness: 2.35, radial: 32, dome: [0, 0.8] }
   );
-  /** Everything below his waist, which bunches up when he sits. The front pocket and its little woven label go with it. */
+  /** Everything below his waist, which bunches up when he sits. The front pocket goes with it. */
   const lower = joint(
     mesh(below, hoodie),
-    mesh(roundedBox(0.23, 0.13, 0.02, 0.01), hoodie, { position: [0, 0.1, -0.115] }),
-    mesh(roundedBox(0.03, 0.016, 0.004, 0.001), whitePaint, { position: [0.1, 0.03, -0.122] })
+    mesh(roundedBox(0.23, 0.13, 0.02, 0.01), hoodie, { position: [0, 0.1, -0.115] })
   );
   const hem = joint(
     mesh(
@@ -444,12 +443,13 @@ function createTorso({ hoodie, ribbing, skin }: Cloth, { whitePaint }: Materials
     group: torso,
     moving: [lower, hem],
     /** Below his hips when he stands, and resting on his lap when he sits, higher at the front than at the back. */
-    setHem(stand: number) {
+    setHem(stand: number, lean: number) {
       const length = lerp(0.575, 1, stand);
       lower.scale.y = length;
       lower.position.y = WAIST * (1 - length);
       hem.position.set(0, lerp(0.091, -0.026, stand), 0.009);
-      hem.rotation.x = lerp(0.235, 0, stand);
+      // Stays level around his hips when he leans over, rather than riding up behind him.
+      hem.rotation.x = lerp(0.235, clamp(lean * 0.7, 0, 0.17), stand);
       hem.scale.setScalar(lerp(1.03, 1, stand));
     },
   };

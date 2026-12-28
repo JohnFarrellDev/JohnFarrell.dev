@@ -47,18 +47,17 @@ export function createLegs(cloth: Cloth) {
     mesh(
       loft(
         [
-          // Narrows towards the bottom so that it blends into the tops of the legs.
-          { at: [0, 0.02, 0.002], rx: 0.13, rz: 0.09 },
-          { at: [0, -0.045, 0], rx: 0.15, rz: 0.092 },
-          { at: [0, -0.1, -0.002], rx: 0.105, rz: 0.082 },
-          { at: [0, -0.165, -0.002], rx: 0.035, rz: 0.055 },
+          // Ends above the hem of the hoodie, so that all there is to see below it is two legs side by side.
+          { at: [0, 0.02, 0.002], rx: 0.13, rz: 0.085 },
+          { at: [0, -0.015, 0], rx: 0.145, rz: 0.083 },
+          { at: [0, -0.04, -0.002], rx: 0.13, rz: 0.07 },
         ],
         { dome: 0.4 }
       ),
       cloth.jeans
     )
   );
-  /** Joins the tops of his legs, which is what he sits on. */
+  /** Joins the tops of his legs when he sits. Tucked away under his hoodie when he stands. */
   const bottom = joint(
     mesh(
       loft(
@@ -84,13 +83,14 @@ export function createLegs(cloth: Cloth) {
     update({ feet, hips, stand, feetUp }: LegsPose) {
       pelvis.position.copy(hips.position);
       pelvis.quaternion.copy(hips.quaternion);
-      // Folds up when he sits, or it would come out underneath the chair.
-      pelvis.scale.y = lerp(0.4, 1, stand);
       const height = stand * -HIP_JOINT;
       const depth = lerp(0.05, -0.002, stand);
-      bottom.position.set(0, height, depth).applyQuaternion(hips.quaternion).add(hips.position);
+      bottom.position
+        .set(0, stand * -0.005, depth)
+        .applyQuaternion(hips.quaternion)
+        .add(hips.position);
       bottom.quaternion.copy(hips.quaternion);
-      bottom.scale.set(lerp(1, 0.85, stand), 1, 1);
+      bottom.scale.set(lerp(1, 0.85, stand), lerp(1, 0.5, stand), lerp(1, 0.9, stand));
       legs.forEach(({ side, place }) => {
         const foot = side === -1 ? feet.left : feet.right;
         hip.set(side * lerp(0.095, 0.08, stand), height, depth);
