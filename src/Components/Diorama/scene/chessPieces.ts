@@ -131,9 +131,9 @@ export function createPieceMeshes({ lightWood, darkWood }: Materials) {
         material: colour === 'white' ? lightWood : darkWood,
         part: index + 1,
         shadow: 'back',
+        isBack: false,
       })),
-      'paint',
-      true
+      'paint'
     );
     set.geometry.dispose();
     set.geometry = geometry;
