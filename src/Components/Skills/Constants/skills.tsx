@@ -31,16 +31,17 @@ export const skills: Skill[] = [
       'My default for new work. Bugs get caught by the compiler before users see them, and the web is the best way I know to reach millions of users.',
   },
   {
+    title: 'Node.js',
+    icon: <NodeHexagon />,
+    experience: '7 years, professionally',
+    shortExperience: '7 years',
+    description: 'One language across the whole stack, so projects start fast and everyone can follow the code.',
+  },
+  {
     title: 'C# and .NET',
     icon: 'C#',
     experience: 'Used professionally',
     description: 'APIs built on clean architecture, easy for a team to test and maintain.',
-  },
-  {
-    title: 'Node.js',
-    icon: <NodeHexagon />,
-    experience: 'Used professionally',
-    description: 'One language across the whole stack, so projects start fast and everyone can follow the code.',
   },
   {
     title: 'AWS',
