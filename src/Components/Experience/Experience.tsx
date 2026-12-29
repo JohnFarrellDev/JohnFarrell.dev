@@ -32,17 +32,25 @@ export function Experience() {
         {previousJobs.map((job) => (
           <details
             key={job.companyName}
-            className="group border-t border-(--clr-gray-300) dark:border-(--clr-gray-600)"
+            className="group relative border-t border-(--clr-gray-300) dark:border-(--clr-gray-600)"
           >
-            <summary className="flex cursor-pointer list-none items-center gap-[12px] py-[18px] [&::-webkit-details-marker]:hidden">
-              <h3 className="mb-0 shrink-0 text-xl leading-tight font-bold normal-case">{job.companyName}</h3>
-              <span className="text-primary-900 dark:text-primary-300 ml-auto text-right text-sm">
-                <span className="hidden md:inline">{job.position}, </span>
-                {formatDates(job)}
-              </span>
-              <ChevronDown className="size-[18px] shrink-0 transition-transform group-open:rotate-180" />
+            {/* On wide screens an open job looks like the current one, with its details next to the projects. Clicks between them go through to the projects. */}
+            <summary className="flex cursor-pointer list-none items-center gap-[12px] py-[18px] lg:group-open:pointer-events-none lg:group-open:absolute lg:group-open:inset-x-0 lg:group-open:top-0 lg:group-open:items-start lg:group-open:justify-between [&::-webkit-details-marker]:hidden">
+              <div className="flex grow items-center justify-between gap-[12px] lg:group-open:pointer-events-auto lg:group-open:block lg:group-open:w-[290px] lg:group-open:grow-0">
+                <h3 className="mb-0 shrink-0 text-xl leading-tight font-bold normal-case lg:group-open:mb-[8px]">
+                  {job.companyName}
+                </h3>
+                <p className="text-primary-900 dark:text-primary-300 mb-0 text-right text-sm lg:group-open:text-left">
+                  <span className="hidden md:inline lg:group-open:mb-[4px] lg:group-open:block lg:group-open:text-base lg:group-open:text-(--clr-heading)">
+                    {job.position}
+                    <span className="lg:group-open:hidden">, </span>
+                  </span>
+                  {formatDates(job)}
+                </p>
+              </div>
+              <ChevronDown className="size-[18px] shrink-0 transition-transform group-open:rotate-180 lg:group-open:pointer-events-auto lg:group-open:mt-[3px]" />
             </summary>
-            <div className="pb-[24px] lg:pl-[290px]">
+            <div className="pb-[24px] lg:min-h-[7.75rem] lg:pt-[18px] lg:pl-[290px] lg:[&_dd]:pr-[30px]">
               <p className="mb-[16px] text-base text-(--clr-heading) md:hidden">{job.position}</p>
               <Projects projects={job.projects} />
             </div>
