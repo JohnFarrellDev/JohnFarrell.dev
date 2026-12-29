@@ -43,6 +43,13 @@ export const skills: Skill[] = [
     description: 'One language across the whole stack, so projects start fast and everyone can follow the code.',
   },
   {
+    title: 'AWS',
+    icon: <span className="text-xs">AWS</span>,
+    experience: 'Used professionally',
+    description:
+      "Lambda and DynamoDB for Aviva's car insurance platform, and the infrastructure for Hackney Council's social care service.",
+  },
+  {
     title: 'Git',
     icon: <GitBranch />,
     experience: 'Every professional project',
