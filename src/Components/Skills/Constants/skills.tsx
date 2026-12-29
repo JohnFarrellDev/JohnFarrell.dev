@@ -28,22 +28,20 @@ export const skills: Skill[] = [
     experience: '7 years, professionally',
     shortExperience: '7 years',
     description:
-      "My default for new work, because the compiler catches bugs before users do. I've used it for clients including Airbus, Aviva and Qualifications Scotland.",
+      "My default for new work. I've used it for clients including Airbus, Aviva and Qualifications Scotland.",
   },
   {
     title: 'Node.js',
     icon: <NodeHexagon />,
     experience: '7 years, professionally',
     shortExperience: '7 years',
-    description:
-      'My choice for the backend when the frontend is TypeScript. I built APIs with Nest.js and PostgreSQL for the Veterinary Medicines Directorate.',
+    description: 'I built APIs with Nest.js and PostgreSQL for the Veterinary Medicines Directorate.',
   },
   {
     title: 'C# and .NET',
     icon: 'C#',
     experience: 'Used professionally',
-    description:
-      "Backend APIs for Hackney Council's social care service, where I led a team of five. I favour clean architecture, which keeps code easy to test and maintain.",
+    description: "Backend APIs for Hackney Council's social care service, where I led a team of five.",
   },
   {
     title: 'AWS',
@@ -59,7 +57,7 @@ export const skills: Skill[] = [
     shortExperience: 'Every project',
     description: (
       <>
-        Version control for everything I build, at work and at home. Have a look at{' '}
+        I use it for everything I build, at work and at home. Have a look at{' '}
         <a href="https://github.com/JohnFarrellDev/" className="hover:text-link font-bold text-(--clr-heading)">
           my GitHub
         </a>
