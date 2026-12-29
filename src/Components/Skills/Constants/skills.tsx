@@ -31,12 +31,19 @@ export const skills: Skill[] = [
       "My default for new work. I've used it for clients including Airbus, Aviva and Qualifications Scotland.",
   },
   {
-    title: 'CSS',
-    icon: <span className="text-xs">CSS</span>,
+    title: 'HTML and CSS',
+    icon: <span className="text-xs">HTML</span>,
     experience: '7 years, professionally',
     shortExperience: '7 years',
     description:
-      "I built an accessible component library for Qualifications Scotland, in line with the Scottish Government's design system. I'm also very comfortable with Tailwind, which I used for this site.",
+      "I start with semantic HTML, using the right element before reaching for ARIA or JavaScript. I'm also very comfortable with Tailwind, which I used for this site.",
+  },
+  {
+    title: 'Accessibility (WCAG)',
+    icon: <span className="text-xs">A11y</span>,
+    experience: 'Used professionally',
+    description:
+      "I built a WCAG-compliant component library for Qualifications Scotland, in line with the Scottish Government's design system.",
   },
   {
     title: 'Node.js',
