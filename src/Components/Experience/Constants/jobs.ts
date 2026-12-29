@@ -32,11 +32,11 @@ export const jobs: Job[] = [
         technology: ['TypeScript', 'React', 'Next.js', 'Python', 'AWS'],
       },
       {
-        name: 'Veterinary Medical Association',
+        name: 'Veterinary Medicines Directorate',
         description: 'Helped develop a platform to manage the licensing and import of veterinary medication.',
       },
       {
-        name: 'Scottish Qualifications Authority',
+        name: 'Qualifications Scotland',
         description: 'Worked on the new website after a rebrand and redesign, including its CMS integration.',
         technology: ['TypeScript', 'React', 'Next.js', 'Azure', 'contentful'],
       },
@@ -49,7 +49,7 @@ export const jobs: Job[] = [
   },
   {
     companyName: 'Aviva',
-    position: 'Software Engineer',
+    position: 'Senior Software Engineer',
     startDate: 'November 2022',
     endDate: 'May 2023',
     projects: [
@@ -85,9 +85,9 @@ export const jobs: Job[] = [
   },
   {
     companyName: 'CACI IIG',
-    position: 'Junior/Senior Software Engineer',
+    position: 'Senior Software Engineer',
     startDate: 'April 2019',
-    endDate: 'January 2021',
+    endDate: 'February 2021',
     projects: [
       {
         name: 'Airbus',
@@ -118,9 +118,9 @@ export const jobs: Job[] = [
   },
   {
     companyName: 'TCS',
-    position: 'Junior Software Engineer',
-    startDate: 'December 2017',
-    endDate: 'August 2018',
+    position: 'Software Engineer',
+    startDate: 'November 2017',
+    endDate: 'October 2018',
     projects: [
       {
         name: 'EDF Energy',
