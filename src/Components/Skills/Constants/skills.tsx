@@ -35,7 +35,8 @@ export const skills: Skill[] = [
     icon: <NodeHexagon />,
     experience: '7 years, professionally',
     shortExperience: '7 years',
-    description: 'I built APIs with Nest.js and PostgreSQL for the Veterinary Medicines Directorate.',
+    description:
+      'I built APIs for the Crown Prosecution Service, including one in GraphQL, and for the Veterinary Medicines Directorate with Nest.js and PostgreSQL.',
   },
   {
     title: 'C# and .NET',
@@ -48,7 +49,7 @@ export const skills: Skill[] = [
     icon: <span className="text-xs">AWS</span>,
     experience: 'Used professionally',
     description:
-      "Lambda and DynamoDB for Aviva's car insurance platform, and the infrastructure for Hackney Council's social care service.",
+      "Lambda and DynamoDB for Aviva's car insurance platform, and the infrastructure for Hackney Council's social care service. I'm also an AWS Certified Developer – Associate.",
   },
   {
     title: 'Git',
