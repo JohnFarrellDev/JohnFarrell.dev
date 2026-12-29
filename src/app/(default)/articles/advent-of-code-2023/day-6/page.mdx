@@ -1,10 +1,8 @@
 import Link from 'next/link';
 
 import { ArticleStyles } from '@/Components/Article/Article';
-import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
-import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
+import { TitledPage } from '@/Components/Layout/TitledPage/TitledPage';
 import { PreBlock } from '@/Components/PreBlock/PreBlock';
-import { Title } from '@/Components/Title/Title';
 import { GitHub } from '@/Components/icons/GitHub';
 import { produceMetaData } from '@/Utilities/produceMetaData';
 
@@ -15,11 +13,8 @@ export const metadata = produceMetaData({
     'https://personal-website-sfdajkfsadvvujfdsfyeusjhvbsdfhfdshbfdserf.s3.eu-west-2.amazonaws.com/og-images/og-image-advent-of-code-2023.jpeg',
 });
 
-<PageWidthContainer>
-<PageContentContainer as="article">
+<TitledPage as="article" title="Advent of Code 2023 - Day 6" titleClassName="text-3xl md:text-4xl">
 <ArticleStyles>
-
-<Title title="Advent of Code 2023 - Day 6" className="text-3xl md:text-4xl" />
 
 <a className="flex" href="https://github.com/JohnFarrellDev/advent-of-code-2023/blob/master/day6.ts">
   <GitHub width={24} height={24} /> Code on GitHub
@@ -217,5 +212,4 @@ function quadraticFormula(
 A nice 1000x performance improvement on our basic for loop solution.
 
 </ArticleStyles>
-</PageContentContainer>
-</PageWidthContainer>
+</TitledPage>

@@ -1,7 +1,5 @@
-import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
-import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
+import { TitledPage } from '@/Components/Layout/TitledPage/TitledPage';
 import { Game20 } from '@/Components/Projects/DescendingInsanity/Game20';
-import { Title } from '@/Components/Title/Title';
 import { produceMetaData } from '@/Utilities/produceMetaData';
 
 export const metadata = produceMetaData({
@@ -13,11 +11,8 @@ export const metadata = produceMetaData({
 
 export default function TwentyNumberChallenge() {
   return (
-    <PageWidthContainer>
-      <PageContentContainer>
-        <Title title="Twenty Number Challenge" />
-        <Game20 />
-      </PageContentContainer>
-    </PageWidthContainer>
+    <TitledPage title="Twenty Number Challenge">
+      <Game20 />
+    </TitledPage>
   );
 }
