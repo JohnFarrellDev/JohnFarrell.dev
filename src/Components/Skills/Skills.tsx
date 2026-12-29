@@ -1,38 +1,53 @@
-import { Button } from '@/Components/Button/Button';
 import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
-import { Title } from '@/Components/Title/Title';
 
-import { skills } from './Constants/skills';
+import { alsoUsed, skills } from './Constants/skills';
 
+/** Cards with icons in dark mode, and plain columns underneath a line in light mode. */
 export function Skills() {
   return (
     <PageWidthContainer as="section">
-      <PageContentContainer className="py-8">
-        <Title title="Tech Skills" as="h2" />
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 mt-6">
-          {skills.map(({ id, title, description, icon, link }) => {
-            return (
-              <article
-                key={id}
-                className="group hover:bg-primary-600 dark:bg-dark-raised dark:hover:bg-primary-800 rounded-xl bg-white p-4 duration-300"
-              >
-                <div className="flex flex-col justify-center">
-                  <div className="group-hover:text-primary-200 m-auto mb-4 text-4xl duration-300">{icon}</div>
-                  <h3 className="group-hover:text-primary-200 grow text-center text-2xl font-bold duration-300">
+      <PageContentContainer className="py-[48px] md:py-[64px]">
+        <h2 className="mb-[24px] text-3xl font-bold normal-case md:mb-[32px] md:text-4xl">What I work with</h2>
+        <ul className="grid list-none grid-cols-1 md:grid-cols-2 md:gap-x-[36px] md:gap-y-[40px] lg:grid-cols-3 dark:gap-[14px] dark:md:gap-[26px]">
+          {skills.map(({ title, icon, experience, shortExperience = experience, description }) => (
+            <li
+              key={title}
+              className="dark:bg-dark-raised border-t border-gray-300 py-[18px] md:border-t-2 md:border-(--clr-heading) md:pb-0 dark:rounded-xl dark:border-none dark:p-[20px] dark:md:p-[26px]"
+            >
+              <div className="mb-[8px] md:mb-[12px] dark:mb-[14px] dark:flex dark:items-center dark:gap-[14px] dark:md:mb-[12px] dark:md:block">
+                <div
+                  aria-hidden
+                  className="dark:text-primary-300 hidden size-[42px] shrink-0 place-items-center rounded-[8px] bg-[#20394b] font-bold dark:grid dark:md:mb-[22px] [&>svg]:size-[22px]"
+                >
+                  {icon}
+                </div>
+                <div className="flex items-baseline justify-between gap-[12px] md:block dark:block">
+                  <h3 className="mb-0 text-xl leading-tight font-bold normal-case md:mb-[6px] dark:mb-[4px]">
                     {title}
                   </h3>
+                  <p className="text-primary-900 dark:text-primary-300 mb-0 text-sm">
+                    <span className="md:hidden dark:hidden">{shortExperience}</span>
+                    <span className="hidden md:inline dark:inline">{experience}</span>
+                  </p>
                 </div>
-
-                <p className="group-hover:text-primary-200 text-center text-balance duration-300">{description}</p>
-                {link && (
-                  <Button asChild className="mx-auto block w-fit rounded-lg no-underline shadow-none">
-                    <a href={link.url}>{link.display}</a>
-                  </Button>
-                )}
-              </article>
-            );
-          })}
+              </div>
+              <p className="mb-0 text-base leading-relaxed">{description}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-[12px] flex flex-wrap items-center gap-x-[18px] gap-y-[10px] md:mt-[40px] dark:mt-[24px] dark:md:mt-[32px]">
+          <h3 className="mb-0 text-base font-normal text-(--clr-text) normal-case">Also used</h3>
+          <ul className="flex list-none flex-wrap gap-[10px]">
+            {alsoUsed.map((name) => (
+              <li
+                key={name}
+                className="rounded-lg border border-gray-400 px-[14px] py-[5px] text-sm font-bold dark:border-[#3f5f78]"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
         </div>
       </PageContentContainer>
     </PageWidthContainer>

@@ -1,59 +1,67 @@
-import { CSharp } from '@/Components/icons/CSharp';
-import { GitMerge } from '@/Components/icons/GitMerge';
-import { JavaScript } from '@/Components/icons/JavaScript';
-import { Node } from '@/Components/icons/Node';
-import { React } from '@/Components/icons/React';
-import { TypeScript } from '@/Components/icons/TypeScript';
+import { ReactNode } from 'react';
 
-export const skills = [
+import { GitBranch } from '@/Components/icons/GitBranch';
+import { NodeHexagon } from '@/Components/icons/NodeHexagon';
+import { React } from '@/Components/icons/React';
+
+interface Skill {
+  title: string;
+  icon: ReactNode;
+  experience: string;
+  /** For where there is only room for a few words. */
+  shortExperience?: string;
+  description: ReactNode;
+}
+
+export const skills: Skill[] = [
   {
-    id: 1,
-    icon: <JavaScript />,
-    title: 'JavaScript',
-    description:
-      'JavaScript is a language I have been using professionally for a few years. I really enjoy web development so as a result have grown very fond of JavaScript. I personally find the internet the best way to deploy applications that are easily available to millions of users.',
-  },
-  {
-    id: 2,
-    icon: <TypeScript />,
-    title: 'TypeScript',
-    description:
-      'TypeScript for me is simply a better "version" of JavaScript. The static type checking and compile time analysis allows for certain bugs to be caught at compile time (by devs) instead of at runtime (by users). I also find the increased verbosity of the language actually increases how fast I can develop code as it acts as useful documentation.',
-  },
-  {
-    id: 3,
-    icon: <CSharp />,
-    title: 'C#/.NET',
-    description:
-      'I find C# great for enterprise development when working as part of a team. C# enables good software development patterns' +
-      ' that makes it relatively simple to produce useful applications. A common architecture for me is to use a frontend web framework as a UI which is supplemented by a backend .NET API. Using patterns such as clean architecture you can build a highly maintainable testable API.',
-  },
-  {
-    id: 4,
-    icon: <React />,
     title: 'React',
-    description:
-      'React has been my consistent web framework of choice. I have also used Angular and Vue professionally and have an interest in Svelte. I find modern functional React makes ' +
-      'stateful web-development fairly easy. This site and all projects on it are built using next.js which is a framework built on top of React.',
+    icon: <React />,
+    experience: '7 years, professionally',
+    shortExperience: '7 years',
+    description: 'My main framework, usually with Next.js. This site runs on it.',
   },
   {
-    id: 5,
-    icon: <Node />,
-    title: 'Node',
-    description:
-      "I'm a big fan of the node ecosystem/community. Being able to use one language across the full web stack for a project is very advantageous. I find with node I can get a " +
-      "project started extremely quickly. It's also nice that when working in a team everybody knows the languages used across the stack.",
+    title: 'TypeScript',
+    icon: 'TS',
+    experience: '7 years, professionally',
+    shortExperience: '7 years',
+    description: 'My default for new work. Bugs get caught by the compiler before users see them.',
   },
   {
-    id: 6,
-    icon: <GitMerge className="h-[36px] w-[36px]" />,
+    title: 'C# and .NET',
+    icon: 'C#',
+    experience: 'Used professionally',
+    description: 'APIs built on clean architecture, easy for a team to test and maintain.',
+  },
+  {
+    title: 'JavaScript',
+    icon: 'JS',
+    experience: '7 years, professionally',
+    shortExperience: '7 years',
+    description: 'The language of the web, and the web is the best way I know to reach millions of users.',
+  },
+  {
+    title: 'Node.js',
+    icon: <NodeHexagon />,
+    experience: 'Used professionally',
+    description: 'One language across the whole stack, so projects start fast and everyone can follow the code.',
+  },
+  {
     title: 'Git',
-    description:
-      "Every project I've worked on professionally has used Git for version control, I also use Git for my personal projects, " +
-      'you can of course check out my GitHub.',
-    link: {
-      url: 'https://github.com/JohnFarrellDev/',
-      display: 'GitHub',
-    },
+    icon: <GitBranch />,
+    experience: 'Every professional project',
+    shortExperience: 'Every project',
+    description: (
+      <>
+        Version control for everything I build, at work and at home. Have a look at{' '}
+        <a href="https://github.com/JohnFarrellDev/" className="hover:text-link font-bold text-(--clr-heading)">
+          my GitHub
+        </a>
+        .
+      </>
+    ),
   },
 ];
+
+export const alsoUsed = ['Angular', 'Vue'];
