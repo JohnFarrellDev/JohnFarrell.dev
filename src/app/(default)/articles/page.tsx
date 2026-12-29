@@ -14,7 +14,7 @@ export default function Articles() {
     <PageWidthContainer>
       <PageContentContainer as="section">
         <Title title="Articles" className="mb-8" />
-        <ul className="mx-auto flex w-fit flex-col gap-6">
+        <ul className="flex flex-col gap-6">
           {allArticles
             .flatMap((articleYear) => articleYear.articles)
             .map((article) => (
