@@ -57,15 +57,13 @@ export default function Projects() {
     <PageWidthContainer>
       <PageContentContainer as="section">
         <Title title="Projects" className="mb-8" />
-        <div className="mx-auto flex w-fit flex-col gap-6">
-          <ul className="mx-auto flex w-fit flex-col gap-6">
-            {allProjects
-              .flatMap((projectByYear) => projectByYear.projects)
-              .map((project) => (
-                <ArticleCard key={project.URL} {...project} />
-              ))}
-          </ul>
-        </div>
+        <ul className="flex flex-col gap-6">
+          {allProjects
+            .flatMap((projectByYear) => projectByYear.projects)
+            .map((project) => (
+              <ArticleCard key={project.URL} {...project} />
+            ))}
+        </ul>
       </PageContentContainer>
     </PageWidthContainer>
   );
