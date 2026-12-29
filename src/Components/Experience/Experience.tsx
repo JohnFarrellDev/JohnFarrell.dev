@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
+import { Title } from '@/Components/Title/Title';
 import { ChevronDown } from '@/Components/icons/ChevronDown';
 
 import { jobs } from './Constants/jobs';
@@ -16,7 +17,7 @@ export function Experience() {
     <PageWidthContainer as="section">
       <PageContentContainer className="py-[48px] md:py-[64px]">
         <div className="mb-[24px] flex items-baseline justify-between gap-[16px] md:mb-[32px]">
-          <h2 className="mb-0 text-3xl font-bold normal-case md:text-4xl">Experience</h2>
+          <Title title="Experience" as="h2" className="mb-0 md:mb-0" />
           <Link href="/about-me" className="hover:text-link shrink-0 text-base text-(--clr-heading)">
             More about me
           </Link>

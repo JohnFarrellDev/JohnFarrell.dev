@@ -1,5 +1,3 @@
-import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
-import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
 import Minesweeper from '@/Components/Projects/Minesweeper/Minesweeper';
 import { produceMetaData } from '@/Utilities/produceMetaData';
 
@@ -11,11 +9,5 @@ export const metadata = produceMetaData({
 });
 
 export default function MinesweeperProject() {
-  return (
-    <PageWidthContainer>
-      <PageContentContainer>
-        <Minesweeper />
-      </PageContentContainer>
-    </PageWidthContainer>
-  );
+  return <Minesweeper />;
 }

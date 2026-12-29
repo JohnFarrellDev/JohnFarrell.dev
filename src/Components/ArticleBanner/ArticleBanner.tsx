@@ -36,11 +36,7 @@ export function ArticleBanner({ title, createdAt, lastUpdated, className }: Arti
       />
       <PageWidthContainer>
         <PageContentContainer className="relative mx-auto">
-          <Title
-            as="h1"
-            title={title}
-            className="max-w-[55ch] text-center text-3xl text-balance no-underline md:text-4xl"
-          />
+          <Title as="h1" title={title} className="text-center text-3xl text-balance md:text-4xl" />
           <Underline className="mx-auto" />
           {createdAt && (
             <div className="mt-4 text-center">
