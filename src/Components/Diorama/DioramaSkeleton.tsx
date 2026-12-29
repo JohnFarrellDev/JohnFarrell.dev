@@ -1,6 +1,6 @@
 import { cn } from '@/Utilities/cn';
 
-import { measureRoom, projectPoint } from './scene/framing';
+import { START_ZOOM, measureRoom, projectPoint } from './scene/framing';
 import { CAT_TREE, CHAIR, CHESS_CHAIR, CHESS_TABLE, DESK, LAMP, MONITOR, ROOM, WINDOW } from './scene/layout';
 
 type Point = [number, number, number];
@@ -130,11 +130,14 @@ const PIECES: { name: string; shapes: Shape[] }[] = [
  * Perspective depends on how far away the camera is, which depends on the size of the screen. These are the distances
  * on a typical laptop and phone, and are close enough for anything in between.
  */
-const largeView = createView(9.5);
-const smallView = createView(17);
+const largeView = createView(10.7);
+const smallView = createView(19);
 
 function createView(distance: number) {
-  const { x, y, width, height } = measureRoom(distance);
+  const room = measureRoom(distance);
+  // The same space around it as the real room has.
+  const [width, height] = [room.width * START_ZOOM, room.height * START_ZOOM];
+  const [x, y] = [room.x - (width - room.width) / 2, room.y - (height - room.height) / 2];
   return { pieces: projectPieces(distance), viewBox: [x, y, width, height].join(' ') };
 }
 
