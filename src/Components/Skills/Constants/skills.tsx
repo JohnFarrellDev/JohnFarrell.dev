@@ -31,6 +31,13 @@ export const skills: Skill[] = [
       "My default for new work. I've used it for clients including Airbus, Aviva and Qualifications Scotland.",
   },
   {
+    title: 'CSS',
+    icon: <span className="text-xs">CSS</span>,
+    experience: 'Used professionally',
+    description:
+      "I built an accessible component library for Qualifications Scotland, in line with the Scottish Government's design system. I mostly use Tailwind, including on this site.",
+  },
+  {
     title: 'Node.js',
     icon: <NodeHexagon />,
     experience: '7 years, professionally',
@@ -43,6 +50,13 @@ export const skills: Skill[] = [
     icon: 'C#',
     experience: 'Used professionally',
     description: "Backend APIs for Hackney Council's social care service, where I led a team of five.",
+  },
+  {
+    title: 'Java and Spring',
+    icon: <span className="text-xs">Java</span>,
+    experience: 'Used professionally',
+    description:
+      'Full-stack work for Airbus, on configuring secure communication devices, and for National Highways, on managing roadworks proposals.',
   },
   {
     title: 'AWS',
@@ -68,4 +82,4 @@ export const skills: Skill[] = [
   },
 ];
 
-export const alsoUsed = ['Angular', 'Vue'];
+export const alsoUsed = ['Angular', 'AngularJS', 'Vue', 'Go', 'Ruby'];
