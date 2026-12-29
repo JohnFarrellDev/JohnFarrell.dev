@@ -1,7 +1,5 @@
 import { ArticleCard } from '@/Components/Articles/ArticleCard/ArticleCard';
-import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
-import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
-import { Title } from '@/Components/Title/Title';
+import { TitledPage } from '@/Components/Layout/TitledPage/TitledPage';
 import { produceMetaData } from '@/Utilities/produceMetaData';
 
 const allProjects = [
@@ -54,17 +52,14 @@ export const metadata = produceMetaData({
 
 export default function Projects() {
   return (
-    <PageWidthContainer>
-      <PageContentContainer as="section">
-        <Title title="Projects" className="mb-8" />
-        <ul className="flex flex-col gap-6">
-          {allProjects
-            .flatMap((projectByYear) => projectByYear.projects)
-            .map((project) => (
-              <ArticleCard key={project.URL} {...project} />
-            ))}
-        </ul>
-      </PageContentContainer>
-    </PageWidthContainer>
+    <TitledPage title="Projects" titleClassName="mb-8">
+      <ul className="flex flex-col gap-6">
+        {allProjects
+          .flatMap((projectByYear) => projectByYear.projects)
+          .map((project) => (
+            <ArticleCard key={project.URL} {...project} />
+          ))}
+      </ul>
+    </TitledPage>
   );
 }
