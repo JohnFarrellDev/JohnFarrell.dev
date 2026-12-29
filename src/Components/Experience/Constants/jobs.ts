@@ -55,8 +55,13 @@ export const jobs: Job[] = [
     projects: [
       {
         name: 'Car insurance platform',
-        description: 'Fixed bugs affecting customers as part of the support team.',
-        technology: ['TypeScript', 'React', 'Next.js', 'Go', 'AWS'],
+        description: 'Built features in React and TypeScript for a new platform with carbon offsetting.',
+        technology: ['TypeScript', 'React', 'Next.js'],
+      },
+      {
+        name: 'Claims API',
+        description: 'Built an API in Go for managing claims, running on AWS Lambda and DynamoDB.',
+        technology: ['Go', 'AWS', 'DynamoDB'],
       },
     ],
   },
@@ -124,7 +129,8 @@ export const jobs: Job[] = [
     projects: [
       {
         name: 'EDF Energy',
-        description: 'Worked on a large-scale cloud industrialisation project.',
+        description:
+          'Wrote design specifications and support documentation for a large cloud industrialisation project.',
         technology: ['C#', 'AWS'],
       },
     ],
