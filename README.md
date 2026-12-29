@@ -11,7 +11,6 @@ Built to demo projects and write about stuff.
 - Articles and project showcases
 - Responsive design
 - SEO optimized
-- Storybook for component development
 - Testing with Vitest
 
 ## Running Locally
@@ -43,7 +42,6 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 - `npm start`: Start the production server
 - `npm run lint`: Run ESLint
 - `npm test`: Run tests
-- `npm run storybook`: Start Storybook
 
 ## Technologies Used
 
@@ -51,5 +49,4 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 - Next.js
 - TypeScript
 - Tailwind CSS
-- Storybook
 - Vitest
