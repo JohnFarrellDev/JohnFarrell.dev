@@ -13,12 +13,12 @@ export function Skills() {
           {skills.map(({ title, icon, experience, shortExperience = experience, description }) => (
             <li
               key={title}
-              className="dark:bg-dark-raised border-t border-gray-300 py-[18px] md:border-t-2 md:border-(--clr-heading) md:pb-0 dark:rounded-xl dark:border-none dark:p-[20px] dark:md:p-[26px]"
+              className="dark:bg-dark-raised border-t border-(--clr-gray-200) py-[18px] md:border-t-2 md:border-(--clr-heading) md:pb-0 dark:rounded-xl dark:border-none dark:p-[20px] dark:md:p-[26px]"
             >
               <div className="mb-[8px] md:mb-[12px] dark:mb-[14px] dark:flex dark:items-center dark:gap-[14px] dark:md:mb-[12px] dark:md:block">
                 <div
                   aria-hidden
-                  className="dark:text-primary-300 hidden size-[42px] shrink-0 place-items-center rounded-[8px] bg-[#20394b] font-bold dark:grid dark:md:mb-[22px] [&>svg]:size-[22px]"
+                  className="dark:text-primary-300 hidden size-[42px] shrink-0 place-items-center rounded-[8px] bg-(--clr-gray-800) font-bold dark:grid dark:md:mb-[22px] [&>svg]:size-[22px]"
                 >
                   {icon}
                 </div>
@@ -42,7 +42,7 @@ export function Skills() {
             {alsoUsed.map((name) => (
               <li
                 key={name}
-                className="rounded-lg border border-gray-400 px-[14px] py-[5px] text-sm font-bold dark:border-[#3f5f78]"
+                className="rounded-lg border border-(--clr-gray-400) px-[14px] py-[5px] text-sm font-bold dark:border-(--clr-gray-600)"
               >
                 {name}
               </li>
