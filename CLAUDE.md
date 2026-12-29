@@ -47,4 +47,4 @@ npm run format       # Run Prettier on all files
 
 ## Node Version
 
-Requires Node.js 24.x (specified in package.json engines)
+Requires Node.js 26.x (specified in package.json engines)

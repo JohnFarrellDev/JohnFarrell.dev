@@ -37,9 +37,20 @@ function getDefaultState(): State {
   };
 }
 
+type StateOverrides = Partial<Omit<State, 'customAnimations' | 'allowedOperations'>> & {
+  customAnimations?: Partial<State['customAnimations']>;
+  allowedOperations?: Partial<State['allowedOperations']>;
+};
+
 export const minesweeperStateFactory = {
-  build: (overrides?: Partial<State>): State => ({
-    ...getDefaultState(),
-    ...overrides,
-  }),
+  build: (overrides?: StateOverrides): State => {
+    const defaults = getDefaultState();
+
+    return {
+      ...defaults,
+      ...overrides,
+      customAnimations: { ...defaults.customAnimations, ...overrides?.customAnimations },
+      allowedOperations: { ...defaults.allowedOperations, ...overrides?.allowedOperations },
+    };
+  },
 };
