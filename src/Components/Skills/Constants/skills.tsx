@@ -15,31 +15,25 @@ interface Skill {
 
 export const skills: Skill[] = [
   {
-    title: 'React',
+    title: 'React (Next.js)',
     icon: <React />,
     experience: '7 years, professionally',
     shortExperience: '7 years',
-    description: 'My main framework, usually with Next.js. This site runs on it.',
+    description: 'My main framework. This site runs on it.',
   },
   {
-    title: 'TypeScript',
+    title: 'TypeScript and JavaScript',
     icon: 'TS',
     experience: '7 years, professionally',
     shortExperience: '7 years',
-    description: 'My default for new work. Bugs get caught by the compiler before users see them.',
+    description:
+      'My default for new work. Bugs get caught by the compiler before users see them, and the web is the best way I know to reach millions of users.',
   },
   {
     title: 'C# and .NET',
     icon: 'C#',
     experience: 'Used professionally',
     description: 'APIs built on clean architecture, easy for a team to test and maintain.',
-  },
-  {
-    title: 'JavaScript',
-    icon: 'JS',
-    experience: '7 years, professionally',
-    shortExperience: '7 years',
-    description: 'The language of the web, and the web is the best way I know to reach millions of users.',
   },
   {
     title: 'Node.js',
