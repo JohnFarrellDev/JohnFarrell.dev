@@ -11,7 +11,6 @@ npm run lint         # Run ESLint
 npm test             # Run Vitest tests
 npm run test:watch   # Run tests in watch mode
 npm run test:coverage # Generate coverage reports
-npm run storybook    # Start Storybook dev server
 npm run format       # Run Prettier on all files
 ```
 
@@ -35,7 +34,6 @@ npm run format       # Run Prettier on all files
 ### Patterns
 
 - Client components marked with `'use client'` directive
-- Storybook stories collocated with components (`*.stories.tsx`)
 - Test files collocated with source (`*.test.ts`)
 - Test factories in `src/factories/` for complex state (e.g., Minesweeper)
 - `cn()` utility from `src/lib/utils.ts` for Tailwind class merging
