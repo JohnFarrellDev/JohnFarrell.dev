@@ -1,5 +1,6 @@
 import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
+import { Title } from '@/Components/Title/Title';
 
 import { alsoUsed, skills } from './Constants/skills';
 
@@ -8,7 +9,7 @@ export function Skills() {
   return (
     <PageWidthContainer as="section">
       <PageContentContainer className="py-[48px] md:py-[64px]">
-        <h2 className="mb-[24px] text-3xl font-bold normal-case md:mb-[32px] md:text-4xl">What I work with</h2>
+        <Title title="What I work with" as="h2" />
         <ul className="grid list-none grid-cols-1 md:grid-cols-2 md:gap-x-[36px] md:gap-y-[40px] lg:grid-cols-3 dark:gap-[14px] dark:md:gap-[26px]">
           {skills.map(({ title, icon, experience, shortExperience = experience, description }) => (
             <li

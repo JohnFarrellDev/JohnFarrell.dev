@@ -3,15 +3,16 @@ import { cn } from '@/Utilities/cn';
 interface TitleProps {
   title: string;
   className?: string;
-  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+  /** A page has one `h1`. Use `h2` for the sections of a page. */
+  as?: 'h1' | 'h2';
 }
 
-export function Title({ title, className, as = 'h1' }: TitleProps) {
-  const Heading = as;
+export function Title({ title, className, as: Heading = 'h1' }: TitleProps) {
   return (
     <Heading
       className={cn(
-        'decoration-primary-600 mb-4 w-full text-center underline decoration-4 underline-offset-12',
+        'mb-[16px] font-bold normal-case',
+        { 'mb-[24px] text-3xl md:mb-[32px] md:text-4xl': Heading === 'h2' },
         className
       )}
     >
