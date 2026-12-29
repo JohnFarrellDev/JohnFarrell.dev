@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { useEffect, useState } from 'react';
@@ -53,6 +54,12 @@ export function Navbar({ className }: { className?: string }) {
     >
       <PageContentContainer>
         <div className="flex items-center justify-end">
+          <Link
+            href="/"
+            className="hover:text-primary-600 dark:text-white dark:hover:text-primary-400 mr-auto text-base font-bold tracking-wide text-gray-900 no-underline transition duration-300 max-md:order-first"
+          >
+            John Farrell
+          </Link>
           <button
             onClick={toggleMenu}
             className="flex flex-col items-center cursor-pointer justify-center md:hidden p-[8px] mr-[-8px]"

@@ -147,6 +147,9 @@
     --clr-gray-800: hsl(209, 48%, 23%);
     --clr-gray-900: hsl(209, 61%, 16%);
 
+    --clr-amber-400: hsl(38, 74%, 65%);
+    --clr-amber-800: hsl(37, 100%, 27%);
+
     --article-yellow: hsl(28, 100%, 92%);
     --clr-dark: hsl(210, 58%, 9%);
     --clr-dark-raised: hsl(210, 45%, 14%);

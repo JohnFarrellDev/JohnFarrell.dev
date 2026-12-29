@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 import { Document } from '@/Components/icons/Document';
 import { House } from '@/Components/icons/House';
@@ -10,25 +11,25 @@ import { cn } from '@/Utilities/cn';
 const data = [
   {
     id: 1,
-    text: 'home',
+    text: 'Home',
     icon: <House />,
     url: '/',
   },
   {
     id: 2,
-    text: 'about me',
+    text: 'About me',
     icon: <Person />,
     url: '/about-me/',
   },
   {
     id: 3,
-    text: 'projects',
+    text: 'Projects',
     icon: <Wrench />,
     url: '/projects/',
   },
   {
     id: 4,
-    text: 'articles',
+    text: 'Articles',
     icon: <NewsPaper />,
     url: '/articles/',
   },
@@ -46,6 +47,8 @@ interface LinkProps {
 }
 
 export function Links({ isOpen, onLinkClick }: LinkProps) {
+  const pathname = usePathname();
+
   return (
     <ul
       className={cn(
@@ -66,7 +69,11 @@ export function Links({ isOpen, onLinkClick }: LinkProps) {
             href={link.url}
             onClick={onLinkClick}
             role="menuitem"
-            className="hover:text-primary-600 dark:text-white dark:hover:text-primary-400 flex items-center gap-2 text-xl font-bold tracking-wide text-gray-900 capitalize no-underline transition duration-300 md:text-base"
+            aria-current={isCurrentPage(link.url, pathname) ? 'page' : undefined}
+            className={cn(
+              'hover:text-primary-600 dark:text-white dark:hover:text-primary-400 flex items-center gap-2 text-xl font-bold tracking-wide text-gray-900 no-underline transition duration-300 md:text-base',
+              { 'text-primary-900 dark:text-primary-400': isCurrentPage(link.url, pathname) }
+            )}
           >
             <span className="md:hidden">{link.icon}</span>
             <span>{link.text}</span>
@@ -75,4 +82,9 @@ export function Links({ isOpen, onLinkClick }: LinkProps) {
       ))}
     </ul>
   );
+}
+
+/** Pages inside of a section, such as an article, count as that section. */
+function isCurrentPage(url: string, pathname: string) {
+  return url === '/' ? pathname === '/' : `${pathname}/`.startsWith(url);
 }

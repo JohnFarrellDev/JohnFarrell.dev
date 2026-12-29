@@ -1,24 +1,34 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode } from 'react';
 
-import { Button } from '@/Components/Button/Button';
-import { Modal } from '@/Components/Modal/Modal';
-import { Chevron } from '@/Components/icons/Chevron';
+export type Phase = 'changingCourse' | 'engineer';
 
-interface CareerContentProps {
-  dialogIndex: number | null;
-  setDialogIndex: (index: number) => void;
-  closeDialog: () => void;
-}
-
-interface CareerSection {
+export interface Fact {
   title: string;
-  content: ReactNode;
+  description: string;
+  /** Shown larger, for numbers that are worth noticing. */
+  isFigure?: boolean;
 }
 
-const careerSections: CareerSection[] = [
+interface Step {
+  title: string;
+  phase: Phase;
+  year: number;
+  /** Whether to show the year. The other steps in the same year only have it for screen readers. */
+  startsYear: boolean;
+  summary: string;
+  details: ReactNode;
+  facts: Fact[];
+}
+
+/** Oldest first. The last one is where I am now. */
+export const steps: Step[] = [
   {
     title: 'BSc in Biomedical Science',
-    content: (
+    phase: 'changingCourse',
+    year: 2016,
+    startsYear: true,
+    summary: 'Finished my degree, decided the medical industry was not for me and changed focus.',
+    details: (
       <>
         <p>
           Biology (particularly human biology) and chemistry were major interests of mine during my A-levels, which
@@ -31,10 +41,15 @@ const careerSections: CareerSection[] = [
         </p>
       </>
     ),
+    facts: [{ title: 'Keele University', description: 'Biomedical Science' }],
   },
   {
-    title: 'Self Teaching Code',
-    content: (
+    title: 'Taught myself to code',
+    phase: 'changingCourse',
+    year: 2016,
+    startsYear: false,
+    summary: 'Started learning on my own and set out to become a software engineer.',
+    details: (
       <>
         <p>
           Began self-directed learning in programming, starting with Python, and built small projects to practice core
@@ -43,10 +58,15 @@ const careerSections: CareerSection[] = [
         <p>This was the turning point that led me to pursue formal study and a career in web development.</p>
       </>
     ),
+    facts: [{ title: 'Python', description: 'First programming language' }],
   },
   {
     title: 'MSc in Computer Science',
-    content: (
+    phase: 'changingCourse',
+    year: 2016,
+    startsYear: false,
+    summary: 'Enrolled in a one-year conversion course to make the move properly.',
+    details: (
       <>
         <p>
           Completed a one-year MSc Computer Science conversion at the University of Kent covering Java, algorithms,
@@ -58,22 +78,32 @@ const careerSections: CareerSection[] = [
         </p>
       </>
     ),
+    facts: [{ title: 'University of Kent', description: 'Java, algorithms, web development, machine learning' }],
   },
   {
-    title: 'Joining TCS',
-    content: (
+    title: 'TCS',
+    phase: 'engineer',
+    year: 2017,
+    startsYear: true,
+    summary: 'Graduated and started my first professional role as a software engineer.',
+    details: (
       <>
-        <p>Joined TCS as a junior software engineer and worked on a large scale cloud industrialisation programme.</p>
+        <p>Joined TCS as a software engineer and worked on a large scale cloud industrialisation programme.</p>
         <p>
           The role provided early exposure to enterprise delivery, large organisations, and cloud environments, while
           also highlighting the importance of role fit and seeking hands on development opportunities early in a career.
         </p>
       </>
     ),
+    facts: [{ title: 'First engineering role', description: 'Large-scale cloud programme' }],
   },
   {
-    title: 'Working at CACI',
-    content: (
+    title: 'CACI',
+    phase: 'engineer',
+    year: 2019,
+    startsYear: true,
+    summary: 'Built full-stack web applications on security-conscious projects at a smaller consultancy.',
+    details: (
       <>
         <p>
           Joined CACI IIG and progressed from junior to senior engineer, working primarily as a full stack developer on
@@ -84,13 +114,17 @@ const careerSections: CareerSection[] = [
           tooling, and integrations with systems such as Jira. Work spanned frontend and backend development on security
           conscious systems.
         </p>
-        <p className="mt-3">Tech: TypeScript, React, Java, Spring, Angular, Postgres.</p>
       </>
     ),
+    facts: [{ title: 'Junior to senior', description: 'TypeScript, React, Java, Spring, Angular, Postgres' }],
   },
   {
-    title: 'Working at Made Tech',
-    content: (
+    title: 'Made Tech',
+    phase: 'engineer',
+    year: 2021,
+    startsYear: true,
+    summary: 'Built public sector services, led a team and mentored junior engineers.',
+    details: (
       <>
         <p>
           I joined Made Tech as a senior engineer, where I worked on a range of public sector projects, mostly focused
@@ -107,10 +141,9 @@ const careerSections: CareerSection[] = [
           service saw over 120,000 successful submissions within the first two weeks of going live.
         </p>
         <p>
-          One of my biggest personal wins of mine was that I worked on a prototype for the Met Office app. I led a lot
-          of the technical decision making around the tech stack, CI/CD, and infrastructure, and helped build a PWA
-          prototype of the app. The work ultimately contributed to Made Tech winning a £7 million contract over two
-          years with the Met Office.
+          One of my biggest personal wins was a prototype for the Met Office app. I led a lot of the technical decision
+          making around the tech stack, CI/CD, and infrastructure, and helped build a PWA prototype of the app. The work
+          ultimately contributed to Made Tech winning a £7 million contract over two years with the Met Office.
         </p>
         <p>
           A big part of my role at Made Tech was supporting other engineers. I regularly paired with junior engineers to
@@ -118,91 +151,56 @@ const careerSections: CareerSection[] = [
         </p>
       </>
     ),
+    facts: [
+      { title: '5 engineers', description: "Team I led for Hackney's social care service", isFigure: true },
+      { title: '120,000+', description: 'Homes for Ukraine submissions in the first two weeks', isFigure: true },
+      { title: '£7 million', description: 'Met Office contract my prototype helped win', isFigure: true },
+    ],
   },
   {
-    title: 'Working at Aviva',
-    content: (
+    title: 'Aviva',
+    phase: 'engineer',
+    year: 2022,
+    startsYear: true,
+    summary: 'Helped develop a new car insurance platform.',
+    details: (
       <>
-        <p>Worked at Aviva as a software engineer supporting a large scale car insurance platform.</p>
+        <p>Worked at Aviva as a senior software engineer supporting a large scale car insurance platform.</p>
         <p>
           Contributed to resolving production issues affecting customers and worked across frontend and backend services
           in a cloud first microservice environment.
         </p>
       </>
     ),
+    facts: [{ title: 'Cloud-first microservices', description: 'AWS Lambda and DynamoDB' }],
   },
   {
-    title: 'Working at BJSS + CGI',
-    content: (
+    title: 'BJSS, now CGI',
+    phase: 'engineer',
+    year: 2023,
+    startsYear: true,
+    summary:
+      'Full-stack work across many clients, with added responsibility for technical architecture and leadership.',
+    details: (
       <>
         <p>
           Joined BJSS as a senior software engineer (later acquired by CGI), working across a wide variety of client
           projects in different domains.
         </p>
         <p>Led development on a major British Airways homepage rebuild and CMS integration.</p>
-        <p>Helped to deliver AI enabled tooling for IAG to assist with improve staff scheduling.</p>
+        <p>Helped to deliver AI enabled tooling for IAG to improve staff scheduling.</p>
         <p>Developed the frontend of an internal AI assisted tool to improve efficiency when bidding for new work.</p>
         <p>
           Worked with a large public exam body to modernise their website by integrating with a new CMS as well as
-          building a custom UI library. Responsibilities also included setting up CI/CD and cloud infrastructure. Also
-          worked closely with their junior engineers to up-skill their engineers.
+          building a custom UI library. Responsibilities also included setting up CI/CD and cloud infrastructure, and
+          working closely with their junior engineers to up-skill them.
         </p>
       </>
     ),
+    facts: [
+      { title: 'British Airways', description: 'Led the homepage rebuild and CMS integration' },
+      { title: 'IAG', description: 'AI-enabled staff scheduling' },
+      { title: 'Qualifications Scotland', description: 'New website, UI library and CI/CD' },
+    ],
   },
 ];
-
-export function CareerContent({ dialogIndex, setDialogIndex, closeDialog }: CareerContentProps) {
-  const dialogContent = careerSections.at(dialogIndex ?? -1);
-
-  const atFirstSection = dialogIndex === 0;
-  const atLastSection = careerSections.length - 1 === dialogIndex;
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (dialogIndex === null) return;
-
-      if (e.key === 'ArrowLeft' && !atFirstSection) {
-        setDialogIndex(dialogIndex - 1);
-      } else if (e.key === 'ArrowRight' && !atLastSection) {
-        setDialogIndex(dialogIndex + 1);
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dialogIndex, atFirstSection, atLastSection, setDialogIndex]);
-
-  return (
-    <Modal isOpen={typeof dialogIndex === 'number'} onClose={closeDialog}>
-      <Modal.Title title={dialogContent?.title ?? ''} />
-      <Modal.Content>{dialogContent?.content ?? ''}</Modal.Content>
-
-      <Modal.Footer className="flex justify-between">
-        <button
-          className="text-primary-800 dark:text-primary-300 disabled:text-gray-500 dark:disabled:text-gray-500"
-          disabled={atFirstSection}
-          aria-disabled={atFirstSection}
-          type="button"
-          onClick={() => dialogIndex !== null && setDialogIndex(dialogIndex - 1)}
-          aria-label={atFirstSection ? 'Disabled - no section before this' : 'Go to previous career item'}
-          title={atFirstSection ? 'Disabled - no section before this' : 'Go to previous career item'}
-        >
-          <Chevron className="h-[60px] w-[60px]" aria-hidden={true} />
-        </button>
-        <Button type="submit">Close</Button>
-        <button
-          className="text-primary-800 dark:text-primary-300 disabled:cursor-not-allowed disabled:text-gray-500 dark:disabled:text-gray-500"
-          disabled={atLastSection}
-          aria-disabled={atLastSection}
-          type="button"
-          onClick={() => dialogIndex !== null && setDialogIndex(dialogIndex + 1)}
-          aria-label={atLastSection ? 'Disabled - no section after this' : 'Go to next career item'}
-          title={atLastSection ? 'Disabled - no section after this' : 'Go to next career item'}
-        >
-          <Chevron className="h-[60px] w-[60px] rotate-180" aria-hidden={true} />
-        </button>
-      </Modal.Footer>
-    </Modal>
-  );
-}
