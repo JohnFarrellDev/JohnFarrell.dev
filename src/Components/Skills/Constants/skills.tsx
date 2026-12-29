@@ -20,7 +20,7 @@ export const skills: Skill[] = [
     experience: '7 years, professionally',
     shortExperience: '7 years',
     description:
-      "My main framework. I've used React and Next.js across multiple personal projects, including this site, and to deliver work for major clients.",
+      "My main framework. I've used React and Next.js across multiple personal projects, including this site, and to deliver work for major clients such as British Airways.",
   },
   {
     title: 'TypeScript and JavaScript',
