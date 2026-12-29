@@ -3,17 +3,20 @@ import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageW
 
 import { alsoUsed, skills } from './Constants/skills';
 
-/** Cards with icons in dark mode, and plain columns underneath a line in light mode. */
+/**
+ * Cards with icons in dark mode, and plain columns underneath a line in light mode. The five of them fill every row, with
+ * the first two wider than the rest on large screens.
+ */
 export function Skills() {
   return (
     <PageWidthContainer as="section">
       <PageContentContainer className="py-[48px] md:py-[64px]">
         <h2 className="mb-[24px] text-3xl font-bold normal-case md:mb-[32px] md:text-4xl">What I work with</h2>
-        <ul className="grid list-none grid-cols-1 md:grid-cols-2 md:gap-x-[36px] md:gap-y-[40px] lg:grid-cols-3 dark:gap-[14px] dark:md:gap-[26px]">
+        <ul className="grid list-none grid-cols-1 md:grid-cols-2 md:gap-x-[36px] md:gap-y-[40px] lg:grid-cols-6 dark:gap-[14px] dark:md:gap-[26px]">
           {skills.map(({ title, icon, experience, shortExperience = experience, description }) => (
             <li
               key={title}
-              className="dark:bg-dark-raised border-t border-(--clr-gray-200) py-[18px] md:border-t-2 md:border-(--clr-heading) md:pb-0 dark:rounded-xl dark:border-none dark:p-[20px] dark:md:p-[26px]"
+              className="dark:bg-dark-raised border-t md:last:col-span-2 lg:col-span-2 lg:nth-[-n+2]:col-span-3 border-(--clr-gray-200) py-[18px] md:border-t-2 md:border-(--clr-heading) md:pb-0 dark:rounded-xl dark:border-none dark:p-[20px] dark:md:p-[26px]"
             >
               <div className="mb-[8px] md:mb-[12px] dark:mb-[14px] dark:flex dark:items-center dark:gap-[14px] dark:md:mb-[12px] dark:md:block">
                 <div
@@ -26,7 +29,7 @@ export function Skills() {
                   <h3 className="mb-0 text-xl leading-tight font-bold normal-case md:mb-[6px] dark:mb-[4px]">
                     {title}
                   </h3>
-                  <p className="text-primary-900 dark:text-primary-300 mb-0 text-sm">
+                  <p className="text-primary-900 dark:text-primary-300 mb-0 shrink-0 text-sm">
                     <span className="md:hidden dark:hidden">{shortExperience}</span>
                     <span className="hidden md:inline dark:inline">{experience}</span>
                   </p>
