@@ -1,131 +1,132 @@
-export const jobs = [
+interface Project {
+  /** The client, or what the project was when it was internal. */
+  name: string;
+  description: string;
+  technology?: string[];
+}
+
+interface Job {
+  companyName: string;
+  position: string;
+  startDate: string;
+  endDate: string;
+  projects: Project[];
+}
+
+/** Newest first. The first one is always open. */
+export const jobs: Job[] = [
   {
-    id: 5,
     companyName: 'BJSS/CGI',
-    startDate: 'May 2023',
-    endDate: 'Present',
     position: 'Senior Software Engineer',
-    responsibilities: [
+    startDate: 'May 2023',
+    endDate: 'present',
+    projects: [
       {
-        id: 1,
-        description:
-          'Worked with British Airways to launch a site wide transformation with a particular focus from myself on a new homepage alongside personally leading the development for integrating with their new CMS',
+        name: 'British Airways',
+        description: 'Led the CMS integration and built the new homepage for a site-wide relaunch.',
         technology: ['TypeScript', 'React', 'Next.js'],
       },
       {
-        id: 2,
-        description: 'Developed solutions for IAG to integrate AI solutions into their staff scheduling system',
+        name: 'IAG',
+        description: 'Brought AI into the staff scheduling system.',
         technology: ['TypeScript', 'React', 'Next.js', 'Python', 'AWS'],
       },
       {
-        id: 3,
-        description:
-          'Helped develop a new platform for the Veterinary Medical Association to manage the licensing and import of veterinary medication.',
+        name: 'Veterinary Medical Association',
+        description: 'Helped develop a platform to manage the licensing and import of veterinary medication.',
       },
       {
-        id: 4,
-        description:
-          'Developed the frontend on an internal project that utilised AI to help our bid team create proposals more efficiently',
-        technology: ['TypeScript', 'React', 'Next.js', 'AWS', 'C#'],
-      },
-      {
-        id: 5,
-        description:
-          'Worked with the Scottish Qualifications Authority building their new website following a rebrand and redesign plus integrating with their new CMS',
+        name: 'Scottish Qualifications Authority',
+        description: 'Worked on the new website after a rebrand and redesign, including its CMS integration.',
         technology: ['TypeScript', 'React', 'Next.js', 'Azure', 'contentful'],
+      },
+      {
+        name: 'Internal bid team',
+        description: 'Built the frontend of an AI tool that helps the team write proposals faster.',
+        technology: ['TypeScript', 'React', 'Next.js', 'AWS', 'C#'],
       },
     ],
   },
   {
-    id: 4,
     companyName: 'Aviva',
+    position: 'Software Engineer',
     startDate: 'November 2022',
     endDate: 'May 2023',
-    position: 'Software Engineer',
-    responsibilities: [
+    projects: [
       {
-        id: 1,
-        description: 'Contributed as part of the support team to fix bugs impacting customers',
+        name: 'Car insurance platform',
+        description: 'Fixed bugs affecting customers as part of the support team.',
         technology: ['TypeScript', 'React', 'Next.js', 'Go', 'AWS'],
       },
     ],
   },
   {
-    id: 3,
     companyName: 'Made Tech',
+    position: 'Senior Software Engineer',
     startDate: 'February 2021',
     endDate: 'July 2022',
-    position: 'Senior software engineer',
-    responsibilities: [
+    projects: [
       {
-        id: 3,
-        description: 'Built a prototype of the Met Office weather app as part of a bid that won the contract',
+        name: 'Met Office',
+        description: 'Built a prototype of the weather app for a bid that won the contract.',
         technology: ['JavaScript', 'TypeScript', 'React', 'next.js', 'vercel'],
       },
       {
-        id: 2,
-        description:
-          'Worked on Homes for Ukraine with DLUHC to build forms that allowed UK residents to express their interest in offering any spare bedrooms to Ukrainian refugees',
+        name: 'Homes for Ukraine',
+        description: 'Built the forms for UK residents to offer spare bedrooms to Ukrainian refugees.',
         technology: ['Ruby', 'Ruby on Rails'],
       },
       {
-        id: 1,
-        description:
-          'Worked with Hackney social care to build a web application for social care workers to facilitate their work within the community',
+        name: 'Hackney Council',
+        description: 'Built a web app that supports social care workers in their work within the community.',
         technology: ['JavaScript', 'TypeScript', 'React', 'next.js', 'C#', '.NET', 'AWS'],
       },
     ],
   },
   {
-    id: 2,
     companyName: 'CACI IIG',
+    position: 'Junior/Senior Software Engineer',
     startDate: 'April 2019',
     endDate: 'January 2021',
-    position: 'Junior/Senior software engineer',
-    responsibilities: [
+    projects: [
       {
-        id: 1,
-        description:
-          'Developed a project management application that integrated with Jira’s ' +
-          'API to allow for ticket management between multiple teams',
-        technology: ['JavaScript', 'TypeScript', 'React'],
-      },
-      {
-        id: 2,
-        description:
-          'Designed and developed the frontend of a web application that tested the performance of regular expressions',
-        technology: ['JavaScript', 'TypeScript', 'React', 'Adobe XD'],
-      },
-      {
-        id: 3,
-        description: 'Developed an application that allowed the configuration of communication devices',
+        name: 'Airbus',
+        description: 'Developed an app for configuring secure communication devices.',
         technology: ['JavaScript', 'TypeScript', 'React', 'Java', 'Spring', 'SNMP'],
       },
       {
-        id: 4,
-        description:
-          'Developed a web app that gave government contractors a collaborative online platform to create work proposals',
+        name: 'National Highways',
+        description: 'Developed an online platform for contractors to work on roadworks proposals together.',
         technology: ['JavaScript', 'TypeScript', 'Angular', 'Java', 'Spring', 'SQL'],
       },
       {
-        id: 5,
-        description: 'Developed an internal web app so that all new-joiners could take a required security quiz',
+        name: 'Project management app',
+        description: 'Developed an app that uses the Jira API to manage tickets across multiple teams.',
+        technology: ['JavaScript', 'TypeScript', 'React'],
+      },
+      {
+        name: 'Regular expression tester',
+        description: 'Designed and built the frontend of a web app that tests how regular expressions perform.',
+        technology: ['JavaScript', 'TypeScript', 'React', 'Adobe XD'],
+      },
+      {
+        name: 'Internal security quiz',
+        description: 'Developed the web app that all new joiners use to take a required security quiz.',
         technology: ['JavaScript', 'TypeScript', 'Vue', 'Java', 'Spring'],
       },
     ],
   },
   {
-    id: 1,
     companyName: 'TCS',
+    position: 'Junior Software Engineer',
     startDate: 'December 2017',
     endDate: 'August 2018',
-    position: 'Junior software engineer',
-    responsibilities: [
+    projects: [
       {
-        id: 1,
-        description: 'Worked on a large scale cloud industrialisation project',
-        technology: ['C#, AWS'],
+        name: 'EDF Energy',
+        description: 'Worked on a large-scale cloud industrialisation project.',
+        technology: ['C#', 'AWS'],
       },
     ],
   },
-] as const;
+];

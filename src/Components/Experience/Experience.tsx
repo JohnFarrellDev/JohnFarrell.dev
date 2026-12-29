@@ -1,61 +1,74 @@
-'use client';
-
 import Link from 'next/link';
 
-import { useState } from 'react';
-
-import { Button } from '@/Components/Button/Button';
 import { PageContentContainer } from '@/Components/Layout/PageContent/PageContent';
 import { PageWidthContainer } from '@/Components/Layout/PageWidthContainer/PageWidthContainer';
-import { Title } from '@/Components/Title/Title';
-import { ChevronRight } from '@/Components/icons/ChevronRight';
-import { cn } from '@/Utilities/cn';
+import { ChevronDown } from '@/Components/icons/ChevronDown';
 
 import { jobs } from './Constants/jobs';
 
-export function Experience() {
-  const [value, setValue] = useState(0);
-  const { position, startDate, endDate, responsibilities } = jobs[value];
+const [currentJob, ...previousJobs] = jobs;
 
+type Job = (typeof jobs)[number];
+
+/** The current job is always open, in a card in dark mode and underneath a line in light mode. The others open on click. */
+export function Experience() {
   return (
-    <PageWidthContainer className="bg-white dark:bg-dark-raised">
-      <PageContentContainer as="section" className="py-8">
-        <Title title="experience" as="h2" />
-        <div className="mt-6 lg:grid lg:grid-cols-[200px_1fr] lg:gap-16">
-          <div className="mb-8 flex flex-row flex-wrap justify-center gap-8 overflow-auto lg:flex-col lg:justify-start lg:gap-4">
-            {jobs.map((job, index) => (
-              <button
-                key={job.id}
-                onClick={() => setValue(index)}
-                className={cn(
-                  'hover:text-primary-900 dark:hover:text-primary-300 [--line:var(--clr-primary-900)] dark:[--line:var(--clr-primary-400)] cursor-pointer border-none bg-transparent px-0 py-1 text-xl leading-none tracking-(--spacing) capitalize transition-all hover:shadow-[0_2px_var(--line)] lg:hover:shadow-[-2px_0_var(--clr-primary-600)]',
-                  {
-                    'text-primary-900 dark:text-primary-300 shadow-[0_2px_var(--line)] lg:shadow-[-2px_0_var(--clr-primary-600)]':
-                      index === value,
-                  }
-                )}
-              >
-                {job.companyName}
-              </button>
-            ))}
-          </div>
-          <article>
-            <h3 className="font-normal">{position}</h3>
-            <p className="tracking-(--spacing)">{`${startDate} - ${endDate}`}</p>
-            <div className="grid grid-cols-1 gap-4">
-              {responsibilities.map((item) => (
-                <div key={item.id} className="flex items-center gap-8">
-                  <ChevronRight className="text-primary-600 shrink-0" />
-                  <p className="mb-0 text-gray-600 dark:text-gray-300">{item.description}</p>
-                </div>
-              ))}
-            </div>
-          </article>
+    <PageWidthContainer as="section">
+      <PageContentContainer className="py-[48px] md:py-[64px]">
+        <div className="mb-[24px] flex items-baseline justify-between gap-[16px] md:mb-[32px]">
+          <h2 className="mb-0 text-3xl font-bold normal-case md:text-4xl">Experience</h2>
+          <Link href="/about-me" className="hover:text-link shrink-0 text-base text-(--clr-heading)">
+            More about me
+          </Link>
         </div>
-        <Button asChild className="mx-auto mt-6 block w-48 rounded-lg text-center uppercase no-underline">
-          <Link href="/about-me">More Info About Me</Link>
-        </Button>
+        <article className="dark:bg-dark-raised border-t-2 border-(--clr-heading) py-[24px] lg:grid lg:grid-cols-[290px_1fr] dark:mb-[20px] dark:rounded-xl dark:border-none dark:p-[20px] dark:md:p-[32px]">
+          <div className="mb-[24px] lg:mb-0">
+            <h3 className="mb-[8px] text-2xl leading-tight font-bold normal-case">{currentJob.companyName}</h3>
+            <p className="mb-[4px] text-base text-(--clr-heading)">{currentJob.position}</p>
+            <p className="text-primary-900 dark:text-primary-300 mb-0 text-sm">{formatDates(currentJob)}</p>
+          </div>
+          <Projects projects={currentJob.projects} />
+        </article>
+        {previousJobs.map((job) => (
+          <details
+            key={job.companyName}
+            className="group border-t border-(--clr-gray-300) dark:border-(--clr-gray-600)"
+          >
+            <summary className="flex cursor-pointer list-none items-center gap-[12px] py-[18px] [&::-webkit-details-marker]:hidden">
+              <h3 className="mb-0 shrink-0 text-xl leading-tight font-bold normal-case">{job.companyName}</h3>
+              <span className="text-primary-900 dark:text-primary-300 ml-auto text-right text-sm">
+                <span className="hidden md:inline">{job.position}, </span>
+                {formatDates(job)}
+              </span>
+              <ChevronDown className="size-[18px] shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="pb-[24px] lg:pl-[290px]">
+              <p className="mb-[16px] text-base text-(--clr-heading) md:hidden">{job.position}</p>
+              <Projects projects={job.projects} />
+            </div>
+          </details>
+        ))}
       </PageContentContainer>
     </PageWidthContainer>
   );
+}
+
+function Projects({ projects }: Pick<Job, 'projects'>) {
+  return (
+    <dl className="grid gap-[16px] text-base md:gap-0">
+      {projects.map(({ name, description }) => (
+        <div
+          key={name}
+          className="border-(--clr-gray-300) md:grid md:grid-cols-[240px_1fr] md:gap-x-[18px] md:border-t md:py-[16px] md:first:border-t-0 md:first:pt-0 md:last:pb-0 dark:border-(--clr-gray-600)"
+        >
+          <dt className="font-bold">{name}</dt>
+          <dd className="text-(--clr-text)">{description}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function formatDates({ startDate, endDate }: Job) {
+  return `${startDate} to ${endDate}`;
 }
