@@ -25,9 +25,9 @@ const TARGETS: { target: Target; label: string; className?: string }[] = [
 ];
 
 interface DioramaProps {
-  /** Goes above the room, or beside it on very wide screens. */
+  /** Goes above the room. */
   intro?: ReactNode;
-  /** Goes underneath the room, or below the intro on very wide screens. */
+  /** Goes underneath the room. */
   links?: ReactNode;
 }
 
@@ -112,15 +112,12 @@ export function Diorama({ intro, links }: DioramaProps) {
       />
       {/* The canvas is behind all of this, so everything on top of it lets the pointer through except for the links. */}
       <PageWidthContainer className="pointer-events-none relative h-full grid-rows-[minmax(0,1fr)]">
-        <PageContentContainer className="flex flex-col items-center justify-center gap-3 pt-2 pb-[76px] text-center min-[1100px]:pb-4 min-[1800px]:grid min-[1800px]:grid-cols-[17.5rem_1fr] min-[1800px]:grid-rows-[1fr_auto_auto_1fr] min-[1800px]:gap-x-12 min-[1800px]:pb-[76px] min-[1800px]:text-left">
-          <div className={cn('min-[1800px]:row-start-2', TEXT)}>{intro}</div>
-          <div
-            ref={stage}
-            className="relative aspect-[1.19] min-h-0 w-full min-[1800px]:col-start-2 min-[1800px]:row-span-full min-[1800px]:aspect-auto min-[1800px]:h-full"
-          >
+        <PageContentContainer className="flex flex-col items-center justify-center gap-3 pt-2 pb-[76px] text-center min-[1100px]:pb-4">
+          <div className={TEXT}>{intro}</div>
+          <div ref={stage} className="relative aspect-[1.19] min-h-0 w-full">
             {status !== 'unavailable' && <DioramaSkeleton isRevealing={isReady} />}
           </div>
-          <div className={cn('min-[1800px]:col-start-1 min-[1800px]:row-start-3 min-[1800px]:mt-3', TEXT)}>{links}</div>
+          <div className={TEXT}>{links}</div>
         </PageContentContainer>
       </PageWidthContainer>
       {chess && (

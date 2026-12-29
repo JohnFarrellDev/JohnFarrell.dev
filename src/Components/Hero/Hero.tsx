@@ -7,16 +7,16 @@ export function Hero() {
       <Diorama
         intro={
           <>
-            <h1 className="dark:text-white pointer-events-auto mx-auto w-fit cursor-text text-5xl font-bold min-[900px]:text-6xl min-[1800px]:mx-0 min-[1800px]:max-w-[6em]">
+            <h1 className="dark:text-white pointer-events-auto mx-auto w-fit cursor-text text-5xl font-bold min-[900px]:text-6xl">
               Hello, I'm John
             </h1>
-            <h2 className="dark:text-gray-300 pointer-events-auto mx-auto mb-0 w-fit cursor-text text-base text-balance text-gray-700 min-[900px]:text-lg min-[1800px]:mx-0 min-[1800px]:max-w-[14em] min-[1800px]:leading-snug">
+            <h2 className="dark:text-gray-300 pointer-events-auto mx-auto mb-0 w-fit cursor-text text-base text-balance text-gray-700 min-[900px]:text-lg">
               I'm a software developer with a focus on the web
             </h2>
           </>
         }
         links={
-          <div className="flex items-center justify-center gap-5 min-[1800px]:justify-start">
+          <div className="flex items-center justify-center gap-5">
             <a
               href="https://cal.com/johnfarrelldev"
               target="_blank"
