@@ -23,4 +23,11 @@ describe('Navbar', () => {
     expect(localStorage.getItem('theme')).toBe('dark');
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeInTheDocument();
   });
+
+  it('should mark the page that is open', () => {
+    render(<Navbar />);
+
+    expect(screen.getByRole('menuitem', { name: 'Articles' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('menuitem', { name: 'Home' })).not.toHaveAttribute('aria-current');
+  });
 });
