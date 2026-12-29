@@ -33,9 +33,10 @@ export const skills: Skill[] = [
   {
     title: 'CSS',
     icon: <span className="text-xs">CSS</span>,
-    experience: 'Used professionally',
+    experience: '7 years, professionally',
+    shortExperience: '7 years',
     description:
-      "I built an accessible component library for Qualifications Scotland, in line with the Scottish Government's design system. I mostly use Tailwind, including on this site.",
+      "I built an accessible component library for Qualifications Scotland, in line with the Scottish Government's design system. I'm also very comfortable with Tailwind, which I used for this site.",
   },
   {
     title: 'Node.js',
