@@ -28,20 +28,22 @@ export const skills: Skill[] = [
     experience: '7 years, professionally',
     shortExperience: '7 years',
     description:
-      'My default for new work. Bugs get caught by the compiler before users see them, and the web is the best way I know to reach millions of users.',
+      "My default for new work, because the compiler catches bugs before users do. I've used it for clients including Airbus, Aviva and Qualifications Scotland.",
   },
   {
     title: 'Node.js',
     icon: <NodeHexagon />,
     experience: '7 years, professionally',
     shortExperience: '7 years',
-    description: 'One language across the whole stack, so projects start fast and everyone can follow the code.',
+    description:
+      'My choice for the backend when the frontend is TypeScript. I built APIs with Nest.js and PostgreSQL for the Veterinary Medicines Directorate.',
   },
   {
     title: 'C# and .NET',
     icon: 'C#',
     experience: 'Used professionally',
-    description: 'APIs built on clean architecture, easy for a team to test and maintain.',
+    description:
+      "Backend APIs for Hackney Council's social care service, where I led a team of five. I favour clean architecture, which keeps code easy to test and maintain.",
   },
   {
     title: 'AWS',
