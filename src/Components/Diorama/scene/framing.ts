@@ -1,4 +1,5 @@
 import { CHESS_TABLE, ROOM } from './layout';
+import { wheelZoomFactor } from './wheelZoom';
 
 /*
  * How the room is framed when the page opens. The loading skeleton is drawn with the same numbers as the real camera
@@ -7,6 +8,8 @@ import { CHESS_TABLE, ROOM } from './layout';
 export const FIELD_OF_VIEW = 26;
 export const TARGET: [number, number, number] = [ROOM.width / 2, 0.85, ROOM.depth / 2 - 0.1];
 export const START = { azimuth: 0.62, polar: 1.17 };
+/** How much further away the camera starts than where the room fills its stage, which is one notch of a mouse wheel. */
+export const START_ZOOM = wheelZoomFactor({ deltaY: 100, deltaMode: 0, ctrlKey: false });
 
 /** The space that the page leaves for the room, in pixels from the top left of the canvas. */
 export interface Stage {
@@ -36,7 +39,10 @@ export function measureRoom(distance: number) {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-/** Fits the room exactly into its stage. The canvas is larger, so nothing is cut off once the room is turned. */
+/**
+ * Fits the room into its stage, with a little space around it. The canvas is larger, so nothing is cut off once the room
+ * is turned.
+ */
 export function frameRoom(width: number, height: number, stage: Stage = { x: 0, y: 0, width, height }) {
   const slope = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
   let distance = 12;
@@ -44,7 +50,7 @@ export function frameRoom(width: number, height: number, stage: Stage = { x: 0, 
   let room = measureRoom(distance);
   // Moving the camera changes the perspective, and so the size of the room, by a little less each time.
   for (let round = 0; round < 12; round++) {
-    pixelsPerMetre = Math.max(1, Math.min(stage.width / room.width, stage.height / room.height));
+    pixelsPerMetre = Math.max(1, Math.min(stage.width / room.width, stage.height / room.height) / START_ZOOM);
     distance = height / 2 / pixelsPerMetre / slope;
     room = measureRoom(distance);
   }

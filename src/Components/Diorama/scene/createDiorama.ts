@@ -11,7 +11,7 @@ import { type ChessStatus, createChessMatch } from './chessMatch';
 import { createDesk } from './desk';
 import { createEnvironment } from './environment';
 import { speedUpShaders } from './fasterShaders';
-import { FIELD_OF_VIEW, START, TARGET, frameBoard, frameRoom } from './framing';
+import { FIELD_OF_VIEW, START, START_ZOOM, TARGET, frameBoard, frameRoom } from './framing';
 import { createHearts } from './hearts';
 import { CHESS_TABLE, ROOM } from './layout';
 import { createLighting } from './lighting';
@@ -407,8 +407,9 @@ export async function createDiorama(canvas: HTMLCanvasElement, options: DioramaO
 
   function applyFraming() {
     framing = getFraming();
-    limits.min = framing.distance * (view === 'board' ? 0.55 : 0.3);
-    limits.max = framing.distance * 1.35;
+    const fitted = view === 'board' ? framing.distance : framing.distance / START_ZOOM;
+    limits.min = fitted * (view === 'board' ? 0.55 : 0.3);
+    limits.max = fitted * 1.35;
   }
 
   function focusOn(next: typeof view) {
