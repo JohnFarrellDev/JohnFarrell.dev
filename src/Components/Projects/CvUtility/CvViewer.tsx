@@ -47,7 +47,7 @@ function CvHeader({ name, email, phone, github, website }: CvHeaderProps) {
         <a className="m-0 p-0" href={email.url}>
           {email.display}
         </a>
-        <p className="m-0 p-0 text-black">{phone}</p>
+        {phone && <p className="m-0 p-0 text-black">{phone}</p>}
       </div>
     </header>
   );
