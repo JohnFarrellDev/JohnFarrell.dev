@@ -11,10 +11,13 @@ export type PersonalInformation = {
   website: Link;
 };
 
+/** Fill this in locally to download a CV with your number on it. Don't commit it, as this repo is public. */
+const PHONE_NUMBER: string = '';
+
 const personalInformation: PersonalInformation = {
   name: 'John Farrell',
   email: { url: 'mailto:johnfarrell@fastmail.com', display: 'johnfarrell@fastmail.com' },
-  phone: '',
+  phone: PHONE_NUMBER,
   github: { url: 'https://github.com/JohnFarrellDev/', display: 'github.com/JohnFarrellDev/' },
   website: { url: 'https://www.johnfarrell.dev/', display: 'JohnFarrell.dev' },
 };
