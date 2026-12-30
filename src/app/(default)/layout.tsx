@@ -6,7 +6,7 @@ export default function DefaultPageLayout({ children }: { children: React.ReactN
   return (
     <body className="flex min-h-svh flex-col bg-gray-50 dark:bg-dark">
       <Navbar />
-      <main className="grow pb-8">{children}</main>
+      <main className="grow pb-[48px] md:pb-[64px]">{children}</main>
       <Footer />
     </body>
   );

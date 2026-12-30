@@ -9,7 +9,7 @@ export const metadata = produceMetaData({
 
 export default function Articles() {
   return (
-    <TitledPage title="Articles" titleClassName="mb-[32px] lg:mb-[40px]">
+    <TitledPage title="Articles">
       {allArticles.map(({ year, articles }) => (
         <EntryList
           key={year}

@@ -52,7 +52,7 @@ export const metadata = produceMetaData({
 
 export default function Projects() {
   return (
-    <TitledPage title="Projects" titleClassName="mb-[32px] lg:mb-[40px]">
+    <TitledPage title="Projects">
       <EntryList
         entries={allProjects
           .flatMap((projectByYear) => projectByYear.projects)
