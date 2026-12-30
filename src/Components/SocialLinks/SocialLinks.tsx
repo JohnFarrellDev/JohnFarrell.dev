@@ -3,56 +3,35 @@ import { LinkedIn } from '@/Components/icons/LinkedIn';
 import { cn } from '@/Utilities/cn';
 
 const data = [
-  {
-    id: 1,
-    icon: <GitHub aria-label="link to github profile" width={32} height={32} />,
-    url: 'https://www.github.com/JohnFarrellDev/',
-  },
-  {
-    id: 2,
-    icon: <LinkedIn aria-label="link to github profile" width={32} height={32} />,
-
-    url: 'https://linkedin.com/in/johnfarrelldev',
-  },
+  { name: 'GitHub', Icon: GitHub, url: 'https://www.github.com/JohnFarrellDev/' },
+  { name: 'LinkedIn', Icon: LinkedIn, url: 'https://linkedin.com/in/johnfarrelldev' },
 ];
-
-interface LinksProps {
-  styleLinks?: string;
-}
-
-function Links({ styleLinks }: LinksProps) {
-  return (
-    <>
-      {data.map((link) => {
-        return (
-          <li key={link.id}>
-            <a
-              href={link.url}
-              className={cn(
-                'hover:text-primary-600 dark:text-white dark:hover:text-primary-400 inline-block text-gray-900 transition duration-500 w-fit',
-                styleLinks
-              )}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {link.icon}
-            </a>
-          </li>
-        );
-      })}
-    </>
-  );
-}
 
 interface SocialLinksProps {
   className?: string;
-  styleLinks?: string;
+  /** Smaller icons, with the names next to them. */
+  showNames?: boolean;
 }
 
-export function SocialLinks({ className, styleLinks }: SocialLinksProps) {
+export function SocialLinks({ className, showNames = false }: SocialLinksProps) {
+  const iconSize = showNames ? 18 : 32;
+
   return (
-    <ul className={cn('mt-8 flex justify-between', className)}>
-      <Links styleLinks={styleLinks} />
+    <ul className={cn('mt-8 flex list-none justify-between', className)}>
+      {data.map(({ name, Icon, url }) => (
+        <li key={name}>
+          <a
+            href={url}
+            aria-label={showNames ? undefined : name}
+            className="hover:text-primary-600 dark:hover:text-primary-400 flex w-fit items-center gap-[8px] text-sm font-bold text-gray-900 no-underline transition duration-500 dark:text-white"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon aria-hidden width={iconSize} height={iconSize} />
+            {showNames && name}
+          </a>
+        </li>
+      ))}
     </ul>
   );
 }

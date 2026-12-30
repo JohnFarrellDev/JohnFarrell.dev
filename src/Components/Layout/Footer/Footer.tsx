@@ -4,13 +4,14 @@ import { SocialLinks } from '@/Components/SocialLinks/SocialLinks';
 
 export function Footer() {
   return (
-    <PageWidthContainer as="footer" className="grid h-36 place-items-center bg-gray-900 text-center">
+    <PageWidthContainer as="footer">
       <PageContentContainer>
-        <SocialLinks className="mx-auto mt-0 mb-4 flex justify-center gap-4" styleLinks="text-white" />
-        <p className="mt-2 font-normal text-white uppercase">
-          copyright&copy;2020-{new Date().getFullYear()} <span className="text-primary-600">John Farrell</span> all
-          rights reserved
-        </p>
+        <div className="flex flex-col gap-[12px] border-t border-(--clr-gray-300) pt-[24px] pb-[32px] md:flex-row md:items-center md:justify-between dark:border-(--clr-gray-600)">
+          <p className="mb-0 text-sm first-letter:uppercase">
+            copyright&copy;2020-{new Date().getFullYear()} John Farrell all rights reserved
+          </p>
+          <SocialLinks className="mt-0 justify-start gap-[24px]" showNames />
+        </div>
       </PageContentContainer>
     </PageWidthContainer>
   );
