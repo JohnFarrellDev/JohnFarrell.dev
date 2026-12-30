@@ -9,11 +9,11 @@ interface TitledPageProps {
   children: React.ReactNode;
 }
 
-/** For pages that start with a title. Gives all of them the same space above and below. */
+/** For pages that start with a title. Gives all of them the same space above it. */
 export function TitledPage({ title, titleClassName, as = 'section', children }: TitledPageProps) {
   return (
     <PageWidthContainer>
-      <PageContentContainer as={as} className="pt-[24px] pb-[64px] lg:pt-[48px] lg:pb-[96px]">
+      <PageContentContainer as={as} className="pt-[24px] md:pt-[48px]">
         <Title title={title} className={titleClassName} />
         {children}
       </PageContentContainer>

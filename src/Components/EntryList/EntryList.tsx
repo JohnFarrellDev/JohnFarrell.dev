@@ -18,13 +18,13 @@ export function EntryList({ heading, entries }: EntryListProps) {
   const EntryHeading = heading ? 'h3' : 'h2';
 
   return (
-    <div className="mb-[56px] max-w-[640px] last:mb-0 md:mb-[64px]">
+    <div className="mb-[48px] max-w-[640px] last:mb-0 md:mb-[64px]">
       {heading && (
-        <h2 className="text-primary-900 dark:text-primary-300 mb-[20px] text-base leading-normal font-bold">
+        <h2 className="text-primary-900 dark:text-primary-300 mb-[16px] text-base leading-normal font-bold">
           {heading}
         </h2>
       )}
-      <ul className="grid list-none gap-[28px]">
+      <ul className="grid list-none gap-[24px]">
         {entries.map(({ title, description, URL, note }) => (
           <li key={URL}>
             <Link

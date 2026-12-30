@@ -11,8 +11,8 @@ export function Title({ title, className, as: Heading = 'h1' }: TitleProps) {
   return (
     <Heading
       className={cn(
-        'mb-[16px] font-bold normal-case',
-        { 'mb-[24px] text-3xl md:mb-[32px] md:text-4xl': Heading === 'h2' },
+        'mb-[24px] font-bold normal-case md:mb-[32px]',
+        { 'text-3xl md:text-4xl': Heading === 'h2' },
         className
       )}
     >

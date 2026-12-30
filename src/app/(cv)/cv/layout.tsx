@@ -8,7 +8,7 @@ export default function CvLayout({ children }: { children: React.ReactNode }) {
       <div className="print:hidden">
         <Navbar />
       </div>
-      <main className="grow pb-8">{children}</main>
+      <main className="grow pb-[48px] md:pb-[64px] print:pb-8">{children}</main>
       <div className="print:hidden">
         <Footer />
       </div>
