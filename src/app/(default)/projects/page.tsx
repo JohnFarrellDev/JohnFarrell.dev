@@ -1,4 +1,4 @@
-import { ArticleCard } from '@/Components/Articles/ArticleCard/ArticleCard';
+import { EntryList } from '@/Components/EntryList/EntryList';
 import { TitledPage } from '@/Components/Layout/TitledPage/TitledPage';
 import { produceMetaData } from '@/Utilities/produceMetaData';
 
@@ -52,14 +52,12 @@ export const metadata = produceMetaData({
 
 export default function Projects() {
   return (
-    <TitledPage title="Projects" titleClassName="mb-8">
-      <ul className="flex flex-col gap-6">
-        {allProjects
+    <TitledPage title="Projects" titleClassName="mb-[32px] lg:mb-[40px]">
+      <EntryList
+        entries={allProjects
           .flatMap((projectByYear) => projectByYear.projects)
-          .map((project) => (
-            <ArticleCard key={project.URL} {...project} />
-          ))}
-      </ul>
+          .map(({ title, description, URL, tags }) => ({ title, description, URL, note: tags.join(', ') }))}
+      />
     </TitledPage>
   );
 }

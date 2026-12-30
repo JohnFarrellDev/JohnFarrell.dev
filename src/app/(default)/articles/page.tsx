@@ -1,4 +1,4 @@
-import { ArticleCard } from '@/Components/Articles/ArticleCard/ArticleCard';
+import { EntryList } from '@/Components/EntryList/EntryList';
 import { TitledPage } from '@/Components/Layout/TitledPage/TitledPage';
 import { produceMetaData } from '@/Utilities/produceMetaData';
 
@@ -9,17 +9,24 @@ export const metadata = produceMetaData({
 
 export default function Articles() {
   return (
-    <TitledPage title="Articles" titleClassName="mb-8">
-      <ul className="flex flex-col gap-6">
-        {allArticles
-          .flatMap((articleYear) => articleYear.articles)
-          .map((article) => (
-            <ArticleCard key={article.URL} {...article} className="bg-stone-100" />
-          ))}
-      </ul>
+    <TitledPage title="Articles" titleClassName="mb-[32px] lg:mb-[40px]">
+      {allArticles.map(({ year, articles }) => (
+        <EntryList
+          key={year}
+          heading={year}
+          entries={articles.map(({ title, description, URL, createdAt }) => ({
+            title,
+            description,
+            URL,
+            note: dayAndMonth.format(createdAt),
+          }))}
+        />
+      ))}
     </TitledPage>
   );
 }
+
+const dayAndMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 const allArticles = [
   {
